@@ -1,0 +1,23 @@
+{
+  "license": "GPL-3.0-or-later",
+  "type": "transcoder",
+  "label": "Transcoder",
+  "version": "0.1.0",
+  "description": "Conversion de fichiers vidéo/audio : transcodage, extraction audio, slate vidéo, watchfolder automatique.",
+  "nav": { "section": "medias", "label": "Medias", "route": "/medias", "order": 30 },
+  "script_template": "script.py",
+  "ui": { "control_html": "control.html", "control_js": "control.js", "control_css": "control.css" },
+  "deploy_defaults": { "media_root": "/mnt/media", "max_concurrent": 1 },
+  "config_schema": [
+    { "key": "max_concurrent", "label": "Jobs parallèles", "type": "number", "min": 1, "max": 4, "default": 1 }
+  ],
+  "media_volume": true,
+  "wiring": { "produces": [], "consumes": [], "mode": "redeploy" },
+  "control": {
+    "endpoints": [
+      "/state", "/jobs", "/submit", "/cancel", "/delete_job",
+      "/watchfolders", "/watchfolder/add", "/watchfolder/delete", "/watchfolder/toggle",
+      "/browse", "/project_format"
+    ]
+  }
+}

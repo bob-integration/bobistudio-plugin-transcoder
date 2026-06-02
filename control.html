@@ -1,0 +1,293 @@
+<div class="tc-ctl">
+
+  <!-- ── En-tête statut ───────────────────────────────────────────────────── -->
+  <div class="tc-header">
+    <span class="tc-status-dot" aria-hidden="true"></span>
+    <span class="tc-status-label">Prêt</span>
+    <span class="tc-running-badge" style="display:none"></span>
+    <button class="tc-fmt-btn btn" title="Format du projet">Format du projet</button>
+  </div>
+
+  <!-- ── Modal format du projet ───────────────────────────────────────────── -->
+  <div class="tc-fmt-modal" style="display:none" role="dialog" aria-label="Format du projet">
+    <div class="tc-fmt-modal-body">
+      <div class="tc-fmt-modal-hd">Format du projet</div>
+      <div class="tc-fmt-grid">
+        <label class="tc-field">
+          <span class="tc-field-label">Résolution</span>
+          <select class="tc-fmt-res">
+            <option value="">Passthrough</option>
+            <option value="3840x2160">3840×2160 (UHD)</option>
+            <option value="1920x1080">1920×1080 (HD)</option>
+            <option value="1280x720">1280×720 (HD 720)</option>
+            <option value="720x576">720×576 (SD PAL)</option>
+            <option value="720x480">720×480 (SD NTSC)</option>
+            <option value="custom">Personnalisée…</option>
+          </select>
+        </label>
+        <div class="tc-fmt-custom" style="display:none">
+          <input class="tc-fmt-w" type="number" placeholder="Largeur" min="16" max="7680">
+          <span>×</span>
+          <input class="tc-fmt-h" type="number" placeholder="Hauteur" min="16" max="4320">
+        </div>
+        <label class="tc-field">
+          <span class="tc-field-label">FPS</span>
+          <select class="tc-fmt-fps">
+            <option value="">Passthrough</option>
+            <option value="23.976">23.976</option>
+            <option value="25">25</option>
+            <option value="29.97">29.97</option>
+            <option value="50">50</option>
+            <option value="59.94">59.94</option>
+          </select>
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label">Codec vidéo</span>
+          <select class="tc-fmt-vcodec">
+            <option value="h264_standard">H.264 Standard</option>
+            <option value="h264_hq">H.264 HQ</option>
+            <option value="h265_standard">H.265</option>
+            <option value="prores_hq">ProRes HQ</option>
+            <option value="dnxhd_hq">DNxHD HQ</option>
+          </select>
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label">Codec audio</span>
+          <select class="tc-fmt-acodec">
+            <option value="aac_192">AAC 192k</option>
+            <option value="aac_256">AAC 256k</option>
+            <option value="wav_pcm">WAV PCM</option>
+            <option value="flac">FLAC</option>
+          </select>
+        </label>
+      </div>
+      <div class="tc-fmt-modal-actions">
+        <button class="btn btn-blue tc-fmt-save">Enregistrer</button>
+        <button class="btn tc-fmt-cancel">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Onglets ──────────────────────────────────────────────────────────── -->
+  <div class="tc-tabs" role="tablist">
+    <button class="tc-tab active" data-tab="convert" role="tab">Conversion</button>
+    <button class="tc-tab" data-tab="queue" role="tab">
+      File d'attente <span class="tc-queue-badge" style="display:none"></span>
+    </button>
+    <button class="tc-tab" data-tab="watchfolders" role="tab">Watchfolders</button>
+  </div>
+
+  <!-- ── Onglet Conversion ────────────────────────────────────────────────── -->
+  <div class="tc-panel" data-panel="convert">
+
+    <!-- Mode -->
+    <div class="tc-section">
+      <div class="tc-section-hd">Mode</div>
+      <div class="tc-mode-group" role="group" aria-label="Type de conversion">
+        <button class="tc-mode-btn active" data-mode="video">Vidéo → Vidéo</button>
+        <button class="tc-mode-btn" data-mode="audio">Audio → Audio</button>
+        <button class="tc-mode-btn" data-mode="extract">Extraire audio</button>
+        <button class="tc-mode-btn" data-mode="slate">Audio → Vidéo</button>
+      </div>
+    </div>
+
+    <!-- Source -->
+    <div class="tc-section">
+      <div class="tc-section-hd">Source</div>
+      <div class="tc-browser-wrap">
+        <div class="tc-browser-bar">
+          <span class="tc-browser-path">/</span>
+          <button class="tc-browser-up btn" title="Dossier parent">↑</button>
+        </div>
+        <div class="tc-browser-list"></div>
+      </div>
+      <div class="tc-selected-file" style="display:none">
+        <span class="tc-selected-label">Sélectionné :</span>
+        <span class="tc-selected-name"></span>
+        <button class="tc-selected-clear btn">×</button>
+      </div>
+    </div>
+
+    <!-- Options selon le mode -->
+    <div class="tc-section tc-opts-video">
+      <div class="tc-section-hd">Options vidéo</div>
+      <div class="tc-opts-grid">
+        <label class="tc-field">
+          <span class="tc-field-label">Codec</span>
+          <select class="tc-opt-preset">
+            <option value="h264_proxy">H.264 Proxy (veryfast, crf 28)</option>
+            <option value="h264_standard" selected>H.264 Standard (medium, crf 23)</option>
+            <option value="h264_hq">H.264 HQ (slow, crf 18)</option>
+            <option value="h265_standard">H.265 Standard</option>
+            <option value="prores_hq">ProRes HQ</option>
+            <option value="ffv1">FFV1 Lossless</option>
+            <option value="dnxhd_sq">DNxHD SQ — 115 Mb/s (1080p25/29.97)</option>
+            <option value="dnxhd_hq">DNxHD HQ — 175 Mb/s</option>
+            <option value="dnxhd_hqx">DNxHD HQX — 220 Mb/s</option>
+            <option value="avcintra_50">AVC-Intra 50 Mb/s</option>
+            <option value="avcintra_100">AVC-Intra 100 Mb/s</option>
+          </select>
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label">Résolution</span>
+          <select class="tc-opt-res">
+            <option value="">Passthrough</option>
+            <option value="3840x2160">3840×2160 (UHD)</option>
+            <option value="1920x1080">1920×1080 (HD)</option>
+            <option value="1280x720">1280×720 (HD 720)</option>
+            <option value="720x576">720×576 (SD PAL)</option>
+            <option value="720x480">720×480 (SD NTSC)</option>
+            <option value="custom">Personnalisée…</option>
+          </select>
+        </label>
+        <div class="tc-res-custom" style="display:none">
+          <input class="tc-opt-w" type="number" placeholder="Largeur" min="16" max="7680">
+          <span>×</span>
+          <input class="tc-opt-h" type="number" placeholder="Hauteur" min="16" max="4320">
+        </div>
+        <label class="tc-field">
+          <span class="tc-field-label">FPS</span>
+          <select class="tc-opt-fps">
+            <option value="">Passthrough</option>
+            <option value="23.976">23.976</option>
+            <option value="25">25</option>
+            <option value="29.97">29.97</option>
+            <option value="50">50</option>
+            <option value="59.94">59.94</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="tc-section tc-opts-audio" style="display:none">
+      <div class="tc-section-hd">Options audio</div>
+      <div class="tc-opts-grid">
+        <label class="tc-field">
+          <span class="tc-field-label">Format</span>
+          <select class="tc-opt-audio-preset">
+            <option value="aac_192">AAC 192k</option>
+            <option value="aac_256">AAC 256k</option>
+            <option value="mp3_320">MP3 320k</option>
+            <option value="wav_pcm">WAV PCM (s24le)</option>
+            <option value="flac">FLAC</option>
+            <option value="opus_128">Opus 128k</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="tc-section tc-opts-slate" style="display:none">
+      <div class="tc-section-hd">Options slate</div>
+      <div class="tc-opts-grid">
+        <label class="tc-field tc-field-wide">
+          <span class="tc-field-label">Texte</span>
+          <input class="tc-opt-slate-text" type="text" placeholder="Titre à afficher">
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label">Fond</span>
+          <input class="tc-opt-slate-bg" type="text" value="black" placeholder="black / #1a1a1a">
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label">Texte</span>
+          <input class="tc-opt-slate-fg" type="text" value="white" placeholder="white / #f0f0f0">
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label">Taille police</span>
+          <input class="tc-opt-slate-size" type="number" value="72" min="12" max="400">
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label">Résolution</span>
+          <select class="tc-opt-slate-res">
+            <option value="1920x1080">1920×1080</option>
+            <option value="3840x2160">3840×2160</option>
+            <option value="1280x720">1280×720</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <!-- Dossier de sortie -->
+    <div class="tc-section">
+      <div class="tc-section-hd">Sortie</div>
+      <div class="tc-opts-grid">
+        <label class="tc-field tc-field-wide">
+          <span class="tc-field-label">Dossier (relatif à /mnt/media)</span>
+          <input class="tc-opt-outdir" type="text" placeholder="ex : Sorties/HD">
+        </label>
+      </div>
+    </div>
+
+    <div class="tc-section-actions">
+      <button class="btn btn-blue tc-submit">Convertir</button>
+      <span class="tc-submit-info"></span>
+    </div>
+
+  </div>
+
+  <!-- ── Onglet File d'attente ─────────────────────────────────────────────── -->
+  <div class="tc-panel" data-panel="queue" style="display:none">
+    <div class="tc-queue-empty" style="display:none">Aucun job</div>
+    <table class="tc-queue-table">
+      <thead>
+        <tr>
+          <th>Source</th>
+          <th>Mode</th>
+          <th>Progression</th>
+          <th>Statut</th>
+          <th>Durée</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody class="tc-queue-tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- ── Onglet Watchfolders ───────────────────────────────────────────────── -->
+  <div class="tc-panel" data-panel="watchfolders" style="display:none">
+    <div class="tc-wf-list"></div>
+    <details class="tc-wf-add-wrap">
+      <summary class="tc-wf-add-toggle">Nouveau watchfolder</summary>
+      <div class="tc-wf-form">
+        <label class="tc-field tc-field-wide">
+          <span class="tc-field-label">Nom</span>
+          <input class="tc-wf-name" type="text" placeholder="Ingest HD">
+        </label>
+        <label class="tc-field tc-field-wide">
+          <span class="tc-field-label">Dossier entrant</span>
+          <input class="tc-wf-indir" type="text" placeholder="Entrant/HD">
+        </label>
+        <label class="tc-field tc-field-wide">
+          <span class="tc-field-label">Dossier sortant</span>
+          <input class="tc-wf-outdir" type="text" placeholder="Sorties/HD">
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label">Opération</span>
+          <select class="tc-wf-op">
+            <option value="video">Vidéo → Vidéo</option>
+            <option value="audio">Audio → Audio</option>
+            <option value="extract">Extraire audio</option>
+            <option value="slate">Audio → Vidéo</option>
+          </select>
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label">Preset codec</span>
+          <select class="tc-wf-preset">
+            <option value="h264_standard">H.264 Standard</option>
+            <option value="h264_hq">H.264 HQ</option>
+            <option value="prores_hq">ProRes HQ</option>
+            <option value="dnxhd_hq">DNxHD HQ</option>
+            <option value="wav_pcm">WAV PCM</option>
+            <option value="aac_256">AAC 256k</option>
+          </select>
+        </label>
+        <label class="tc-field tc-field-check">
+          <input class="tc-wf-delete" type="checkbox">
+          <span class="tc-field-label">Supprimer le fichier source après traitement</span>
+        </label>
+        <button class="btn btn-blue tc-wf-add-btn">Ajouter</button>
+        <span class="tc-wf-add-info"></span>
+      </div>
+    </details>
+  </div>
+
+</div>
