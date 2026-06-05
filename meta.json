@@ -1,6 +1,14 @@
 {
-  "published_at": "2026-05-31",
-  "changes": ["Version initiale — transcodage vidéo/audio, extraction, slate, watchfolder"],
-  "fixes": [],
-  "known_bugs": []
+  "version": "0.2.0",
+  "date": "2026-06-05",
+  "changes": {
+    "Nouveautés": [
+      "Exécution sous Docker (chemin compute, image bobi-media avec ffmpeg). Le type devient docker-only — créé via Réglages → Déploiement → Nœuds sur un nœud média. Le volume média du nœud est bind-monté sur /mnt/media (scopé au projet). Profil CPU 'batch' (--cpu-shares bas, pas de pinning) : le transcodage fichier cède la priorité aux plugins temps réel (player/recorder)."
+    ],
+    "Nouveautés (0.1.0)": [
+      "Version initiale — transcodage vidéo/audio, extraction, slate, watchfolder."
+    ],
+    "Corrections": [],
+    "Bugs connus": []
+  }
 }

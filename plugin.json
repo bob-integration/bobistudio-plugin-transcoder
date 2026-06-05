@@ -2,7 +2,9 @@
   "license": "GPL-3.0-or-later",
   "type": "transcoder",
   "label": "Transcoder",
-  "version": "0.1.0",
+  "runtime": "docker",
+  "image": "media",
+  "version": "0.2.0",
   "description": "Conversion de fichiers vidéo/audio : transcodage, extraction audio, slate vidéo, watchfolder automatique.",
   "nav": { "section": "medias", "label": "Medias", "route": "/medias", "order": 30 },
   "script_template": "script.py",
@@ -12,6 +14,7 @@
     { "key": "max_concurrent", "label": "Jobs parallèles", "type": "number", "min": 1, "max": 4, "default": 1 }
   ],
   "media_volume": true,
+  "resources": { "priority": "batch" },
   "wiring": { "produces": [], "consumes": [], "mode": "redeploy" },
   "control": {
     "endpoints": [
