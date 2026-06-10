@@ -2,6 +2,11 @@
   "license": "GPL-3.0-or-later",
   "type": "transcoder",
   "label": "Transcoder",
+  "badge": {
+    "label": "Transcoder",
+    "class": "mode-media",
+    "oklch": "0.78 0.04 230"
+  },
   "runtime": "docker",
   "image": "media",
   "version": "0.2.0",
