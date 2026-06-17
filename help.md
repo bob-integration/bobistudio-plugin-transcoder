@@ -32,7 +32,7 @@ Le bouton **Format du projet** définit les valeurs par défaut (résolution, fp
 
 ## File d'attente
 
-Les jobs survivent au redémarrage du container (base SQLite). La progression ffmpeg est affichée en temps réel. En cas d'échec, le message ffmpeg est visible directement dans la table.
+Les jobs survivent au redémarrage du conteneur (base SQLite). La progression ffmpeg est affichée en temps réel. En cas d'échec, le message ffmpeg est visible directement dans la table.
 
 ## Watchfolders
 
