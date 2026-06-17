@@ -40,5 +40,5 @@ Surveille un dossier entrant toutes les 10 secondes. Crée automatiquement un jo
 
 ## Notes
 
-- Nécessite `ffmpeg` et `ffprobe` dans le container (présents par défaut dans le template LXC)
+- Nécessite `ffmpeg` et `ffprobe` dans le conteneur (présents par défaut dans l'image média `bobi-media`)
 - La résolution est libre : passthrough, presets UHD/HD/SD, ou saisie W×H
