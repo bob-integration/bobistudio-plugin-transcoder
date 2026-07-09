@@ -27,5 +27,62 @@
       "/watchfolders", "/watchfolder/add", "/watchfolder/delete", "/watchfolder/toggle",
       "/browse", "/project_format"
     ]
-  }
+  },
+  "actions": [
+    {
+      "id": "wf_toggle",
+      "label": "Watchfolder : activer/désactiver (bascule)",
+      "endpoint": "/watchfolder/toggle",
+      "params": [
+        {
+          "key": "id",
+          "label": "Watchfolder",
+          "type": "number",
+          "options_endpoint": "/watchfolders",
+          "options_path": "watchfolders",
+          "option_value": "id",
+          "option_label": "input_dir"
+        }
+      ]
+    },
+    {
+      "id": "cancel",
+      "label": "Annuler un job",
+      "endpoint": "/cancel",
+      "params": [
+        {
+          "key": "id",
+          "label": "Job",
+          "type": "number",
+          "options_endpoint": "/jobs",
+          "options_path": "jobs",
+          "option_value": "id",
+          "option_label": "input"
+        }
+      ]
+    }
+  ],
+  "state": [
+    {
+      "id": "jobs_running",
+      "label": "Jobs en cours",
+      "endpoint": "/state",
+      "path": "jobs_running",
+      "type": "number"
+    },
+    {
+      "id": "jobs_pending",
+      "label": "Jobs en attente",
+      "endpoint": "/state",
+      "path": "jobs_pending",
+      "type": "number"
+    },
+    {
+      "id": "watchfolders_active",
+      "label": "Watchfolders actifs",
+      "endpoint": "/state",
+      "path": "watchfolders_active",
+      "type": "number"
+    }
+  ]
 }
