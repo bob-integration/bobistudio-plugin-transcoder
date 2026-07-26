@@ -9,7 +9,7 @@
   },
   "runtime": "docker",
   "image": "media",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Conversion de fichiers vidéo/audio : transcodage, extraction audio, slate vidéo, watchfolder automatique.",
   "nav": {
     "section": "medias",
@@ -85,7 +85,11 @@
       "/watchfolder/delete",
       "/watchfolder/toggle",
       "/browse",
-      "/project_format"
+      "/project_format",
+      "/log_level"
+    ],
+    "read_endpoints": [
+      "/state"
     ]
   },
   "actions": [
@@ -120,6 +124,37 @@
           "option_label": "input"
         }
       ]
+    },
+    {
+      "id": "log_level",
+      "label": "Niveau de log (à chaud)",
+      "endpoint": "/log_level",
+      "params": [
+        {
+          "key": "level",
+          "label": "Niveau",
+          "type": "text",
+          "default": "info",
+          "options": [
+            {
+              "value": "debug",
+              "label": "Détaillé"
+            },
+            {
+              "value": "info",
+              "label": "Événements (défaut)"
+            },
+            {
+              "value": "warning",
+              "label": "Anomalies seules"
+            },
+            {
+              "value": "error",
+              "label": "Erreurs seules"
+            }
+          ]
+        }
+      ]
     }
   ],
   "state": [
@@ -144,5 +179,27 @@
       "path": "watchfolders_active",
       "type": "number"
     }
-  ]
+  ],
+  "param_tree": {
+    "global_groups": [
+      {
+        "label": "Journal (diagnostic)",
+        "endpoint": "/log_level",
+        "fields": {
+          "level": {
+            "label": "Niveau de log",
+            "type": "enum",
+            "options": [
+              "debug",
+              "info",
+              "warning",
+              "error"
+            ],
+            "default": "info",
+            "path": "log_level"
+          }
+        }
+      }
+    ]
+  }
 }

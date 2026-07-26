@@ -549,6 +549,7 @@ class ControlHandler(BaseHTTPRequestHandler):
                     running = pending = wf_active = 0
             self._reply(200, {{"plugin_version": PLUGIN_VERSION, "media_root": MEDIA_ROOT,
                               "jobs_running": running, "jobs_pending": pending,
+                              "log_level": LOG_LEVEL,   # lisible en condition de macro
                               "watchfolders_active": wf_active}})
 
         elif path == "/jobs":
@@ -724,6 +725,12 @@ class ControlHandler(BaseHTTPRequestHandler):
             fmt = body or {{}}
             _set_setting("project_format", fmt)
             self._reply(200, {{"ok": True}})
+
+        elif path == "/log_level":
+            # Verbosité À CHAUD (pas de redéploiement) : instruction d'incident. Le niveau
+            # PERSISTANT reste le champ `log_level` du config_schema ; celui-ci est volatil.
+            ok = set_log_level(body.get("level") or body.get("log_level"))
+            self._reply(200 if ok else 400, {{"ok": ok, "log_level": LOG_LEVEL}})
 
         else:
             self._reply(404, {{"error": "not found"}})
