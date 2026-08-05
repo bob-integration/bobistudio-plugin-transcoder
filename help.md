@@ -32,7 +32,14 @@ Le bouton **Format du projet** définit les valeurs par défaut (résolution, fp
 
 ## File d'attente
 
-Les jobs survivent au redémarrage du conteneur (base SQLite). La progression ffmpeg est affichée en temps réel. En cas d'échec, le message ffmpeg est visible directement dans la table.
+Les jobs survivent au redémarrage du conteneur (base SQLite) — un job encore `running` au
+redémarrage repart en `pending` et sera retraité. La progression ffmpeg est affichée en
+temps réel. En cas d'échec, le message ffmpeg est visible directement dans la table.
+
+**Jobs parallèles** (`max_concurrent`, 1 à 4, défaut 1) : nombre de transcodages ffmpeg
+simultanés. Le conteneur tourne en priorité **batch** (déclassé face aux conteneurs
+temps réel du même nœud) — monter ce nombre accélère la file mais n'a d'effet que si le
+nœud a les cœurs disponibles ; ça ne vole rien à la production, ça attend son tour.
 
 ## Watchfolders
 
