@@ -9,6 +9,18 @@ window.MXLPlugins["transcoder"] = {
     const toast = (ctx && ctx.toast) || (() => {});
     const inst  = (ctx && ctx.instance) || {};
 
+    /* i18n (catalogue plugin.transcoder.*) — repli sur le français du 2e argument. */
+    const T = (k, repli) => {
+      const v = window.t ? window.t(k) : k;
+      return (v && v !== k) ? v : (repli !== undefined ? repli : k);
+    };
+    if (window.t) {
+      el.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = T(n.dataset.i18n, n.textContent); });
+      el.querySelectorAll('[data-i18n-title]').forEach(n => { n.title = T(n.dataset.i18nTitle, n.title); });
+      el.querySelectorAll('[data-i18n-aria]').forEach(n => n.setAttribute('aria-label', T(n.dataset.i18nAria, n.getAttribute('aria-label'))));
+      el.querySelectorAll('[data-i18n-ph]').forEach(n => { n.placeholder = T(n.dataset.i18nPh, n.placeholder); });
+    }
+
     const api = (path, body) => fetch(`/api/containers/${vmid}/plugin${path}`, {
       method:  body === undefined ? 'GET' : 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -57,7 +69,7 @@ window.MXLPlugins["transcoder"] = {
         renderBrowser(d.items || []);
         $('.tc-browser-path').textContent = '/' + (_browserPath || '');
       } catch(e) {
-        $('.tc-browser-list').innerHTML = '<div style="padding:8px 10px;font-size:0.8em;color:var(--status-stopped-fg)">Erreur de lecture</div>';
+        $('.tc-browser-list').innerHTML = '<div style="padding:8px 10px;font-size:0.8em;color:var(--status-stopped-fg)">' + T('plugin.transcoder.read_error','Erreur de lecture') + '</div>';
       }
     }
 
@@ -67,7 +79,7 @@ window.MXLPlugins["transcoder"] = {
                                    '.mp3','.wav','.aac','.flac','.ogg','.m4a','.opus']);
       list.innerHTML = '';
       if (!items.length) {
-        list.innerHTML = '<div style="padding:8px 10px;font-size:0.8em;color:var(--text-muted)">Dossier vide</div>';
+        list.innerHTML = '<div style="padding:8px 10px;font-size:0.8em;color:var(--text-muted)">' + T('plugin.transcoder.empty_folder','Dossier vide') + '</div>';
         return;
       }
       items.forEach(item => {
@@ -177,14 +189,14 @@ window.MXLPlugins["transcoder"] = {
       await api('/project_format', fmt);
       applyProjectFormat(fmt);
       fmtModal.style.display = 'none';
-      toast('Format du projet enregistré', 'info');
+      toast(T('plugin.transcoder.fmt_saved','Format du projet enregistré'), 'info');
     };
 
     loadProjectFormat();
 
     // ── Soumettre un job ──────────────────────────────────────────────────
     $('.tc-submit').onclick = async () => {
-      if (!_selectedFile) { toast('Sélectionner un fichier source', 'warning'); return; }
+      if (!_selectedFile) { toast(T('plugin.transcoder.pick_source','Sélectionner un fichier source'), 'warning'); return; }
       const params = {};
       const outDir = $('.tc-opt-outdir').value.trim();
       if (outDir) params.output_dir = outDir;
@@ -216,11 +228,11 @@ window.MXLPlugins["transcoder"] = {
       const r = await api('/submit', { type: _mode, input: _selectedFile, params });
       const d = await r.json();
       if (d.ok) {
-        toast('Job créé (#' + d.id + ')', 'info');
+        toast(T('plugin.transcoder.job_created','Job créé (#') + d.id + ')', 'info');
         showTab('queue');
         loadJobs();
       } else {
-        toast(d.error || 'Erreur', 'error');
+        toast(d.error || T('plugin.transcoder.error','Erreur'), 'error');
       }
     };
 
@@ -236,8 +248,8 @@ window.MXLPlugins["transcoder"] = {
     }
 
     const MODE_LABELS = {
-      video: 'Vidéo→Vidéo', audio: 'Audio→Audio',
-      extract: 'Extraire audio', slate: 'Audio→Vidéo'
+      video: T('plugin.transcoder.m_video','Vidéo → Vidéo'), audio: T('plugin.transcoder.m_audio','Audio → Audio'),
+      extract: T('plugin.transcoder.m_extract','Extraire audio'), slate: T('plugin.transcoder.m_slate','Audio → Vidéo')
     };
 
     function renderJobs(jobs) {
@@ -249,7 +261,7 @@ window.MXLPlugins["transcoder"] = {
       badge.style.display = active > 0 ? '' : 'none';
       badge.textContent   = active;
       el.dataset.active   = active > 0 ? 'true' : 'false';
-      $('.tc-status-label').textContent = active > 0 ? (active + ' job(s) en cours') : 'Prêt';
+      $('.tc-status-label').textContent = active > 0 ? T('plugin.transcoder.jobs_running','{n} job(s) en cours').replace('{n}', active) : T('plugin.transcoder.ready','Prêt');
       const runBadge = $('.tc-running-badge');
       runBadge.style.display = active > 0 ? '' : 'none';
       runBadge.textContent   = active > 0 ? (active + ' actif' + (active > 1 ? 's' : '')) : '';
@@ -275,7 +287,7 @@ window.MXLPlugins["transcoder"] = {
           <td style="font-family:var(--font-mono);font-size:0.78em">${dur}</td>
           <td class="tc-job-actions">
             ${canCancel ? `<button data-action="cancel" data-id="${j.id}" title="Annuler">Annuler</button>` : ''}
-            <button data-action="delete" data-id="${j.id}" title="Supprimer">×</button>
+            <button data-action="delete" data-id="${j.id}" title="${T('plugin.transcoder.delete','Supprimer')}">×</button>
           </td>
         </tr>`;
       }).join('');
@@ -306,7 +318,7 @@ window.MXLPlugins["transcoder"] = {
     function renderWatchfolders(wfs) {
       const list = $('.tc-wf-list');
       if (!wfs.length) {
-        list.innerHTML = '<div style="padding:12px 14px;font-size:0.82em;color:var(--text-muted)">Aucun watchfolder configuré</div>';
+        list.innerHTML = '<div style="padding:12px 14px;font-size:0.82em;color:var(--text-muted)">' + T('plugin.transcoder.no_wf','Aucun watchfolder configuré') + '</div>';
         return;
       }
       list.innerHTML = wfs.map(w =>
@@ -317,7 +329,7 @@ window.MXLPlugins["transcoder"] = {
           </div>
           <span class="tc-wf-op-badge">${esc(MODE_LABELS[w.operation] || w.operation)}</span>
           <button class="tc-wf-toggle" data-action="toggle" data-id="${w.id}">${w.enabled ? 'Actif' : 'Inactif'}</button>
-          <button class="tc-wf-del" data-action="delete" data-id="${w.id}" title="Supprimer">×</button>
+          <button class="tc-wf-del" data-action="delete" data-id="${w.id}" title="${T('plugin.transcoder.delete','Supprimer')}">×</button>
         </div>`
       ).join('');
 
@@ -326,7 +338,7 @@ window.MXLPlugins["transcoder"] = {
           const id = parseInt(btn.dataset.id);
           if (btn.dataset.action === 'toggle') await api('/watchfolder/toggle', { id });
           else if (btn.dataset.action === 'delete') {
-            if (!confirm('Supprimer ce watchfolder ?')) return;
+            if (!confirm(T('plugin.transcoder.del_wf_confirm','Supprimer ce watchfolder ?'))) return;
             await api('/watchfolder/delete', { id });
           }
           loadWatchfolders();
@@ -349,13 +361,13 @@ window.MXLPlugins["transcoder"] = {
       });
       const d = await r.json();
       if (d.ok) {
-        toast('Watchfolder créé', 'info');
+        toast(T('plugin.transcoder.wf_created','Watchfolder créé'), 'info');
         $('.tc-wf-name').value = '';
         $('.tc-wf-indir').value = '';
         $('.tc-wf-outdir').value = '';
         $('.tc-wf-delete').checked = false;
         loadWatchfolders();
-      } else { toast(d.error || 'Erreur', 'error'); }
+      } else { toast(d.error || T('plugin.transcoder.error','Erreur'), 'error'); }
     };
 
     // ── Utilitaires ───────────────────────────────────────────────────────
