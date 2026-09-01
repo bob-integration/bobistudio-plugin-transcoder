@@ -55,5 +55,14 @@
   "plugin.transcoder.video_codec": "Video codec",
   "plugin.transcoder.video_opts": "Video options",
   "plugin.transcoder.wf_created": "Watchfolder created",
-  "plugin.transcoder.width_ph": "Width"
+  "plugin.transcoder.width_ph": "Width",
+  "type.transcoder.badge": "Transcoder",
+  "type.transcoder.cfg.log_level.help": "Container log verbosity. Default “Events”: notable facts (start/stop, format change, reconnection, fallback to a degraded path, an input appearing or disappearing) are ALWAYS written — after a failure the log must let you reconstruct the story, and raising the level afterwards recovers nothing. Periodic metrics (fps, counters) are NOT logged: they are already published on :8080. “Verbose” = a flamethrower, one line per frame, to be enabled only for the duration of a diagnosis (the Docker log is not rotated).",
+  "type.transcoder.cfg.log_level.label": "Log level",
+  "type.transcoder.cfg.log_level.opt.debug": "Verbose (per frame — one-off diagnosis)",
+  "type.transcoder.cfg.log_level.opt.error": "Errors only",
+  "type.transcoder.cfg.log_level.opt.info": "Events (default)",
+  "type.transcoder.cfg.log_level.opt.warning": "Anomalies only",
+  "type.transcoder.cfg.max_concurrent.label": "Parallel jobs",
+  "type.transcoder.label": "Transcoder"
 }

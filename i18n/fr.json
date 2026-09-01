@@ -55,5 +55,14 @@
   "plugin.transcoder.video_codec": "Codec vidéo",
   "plugin.transcoder.video_opts": "Options vidéo",
   "plugin.transcoder.wf_created": "Watchfolder créé",
-  "plugin.transcoder.width_ph": "Largeur"
+  "plugin.transcoder.width_ph": "Largeur",
+  "type.transcoder.badge": "Transcoder",
+  "type.transcoder.cfg.log_level.help": "Verbosité du journal du conteneur. Défaut « Événements » : les faits marquants (démarrage/arrêt, changement de format, reconnexion, repli sur un chemin dégradé, entrée qui apparaît ou disparaît) sont TOUJOURS écrits — après une panne le journal doit permettre de reconstituer l'histoire, et élever le niveau après coup ne récupère rien. Les métriques périodiques (fps, compteurs) ne sont PAS journalisées : elles sont déjà publiées sur :8080. « Détaillé » = lance-flammes par trame, à n'activer que le temps d'un diagnostic (le journal Docker n'est pas roté).",
+  "type.transcoder.cfg.log_level.label": "Niveau de log",
+  "type.transcoder.cfg.log_level.opt.debug": "Détaillé (par trame — diagnostic ponctuel)",
+  "type.transcoder.cfg.log_level.opt.error": "Erreurs seules",
+  "type.transcoder.cfg.log_level.opt.info": "Événements (défaut)",
+  "type.transcoder.cfg.log_level.opt.warning": "Anomalies seules",
+  "type.transcoder.cfg.max_concurrent.label": "Jobs parallèles",
+  "type.transcoder.label": "Transcoder"
 }
