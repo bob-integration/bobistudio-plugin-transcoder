@@ -1,7 +1,10 @@
 {
-  "version": "0.4.0",
-  "date": "2026-07-26",
+  "version": "0.5.0",
+  "date": "2026-10-10",
   "changes": {
+    "Entrée depuis un dossier réseau (0.5.0)": [
+      "Un job peut prendre en ENTRÉE un fichier sous /mnt/ext : les dossiers réseau (SMB/NFS) accordés au projet du conteneur par le service Stockage. La sortie reste sous /mnt/media — le montage réseau est en lecture seule."
+    ],
     "Niveau de log réglable À CHAUD (0.4.0)": [
       "Endpoint POST /log_level {level} sur le contrôle :8082 : bascule la verbosité pendant un incident, sans redéployer ni couper la production. Une valeur hors debug|info|warning|error est REFUSÉE (HTTP 400, {ok:false}) — jamais un 200 silencieux.",
       "Niveau courant publié dans /state (et /state en lecture seule) : le niveau effectif se constate sans redéploiement et s'utilise en CONDITION de macro.",

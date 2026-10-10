@@ -163,10 +163,21 @@ def _set_setting(key, value):
 
 
 # ─── Sécurité chemin ──────────────────────────────────────────────────────────
-def _safe(rel):
-    """Résout rel sous MEDIA_ROOT ; lève ValueError si path-traversal."""
-    target = os.path.realpath(os.path.join(MEDIA_ROOT, (rel or "").lstrip("/")))
-    if not target.startswith(os.path.realpath(MEDIA_ROOT)):
+EXT_ROOT = "/mnt/ext"   # dossiers réseau accordés au projet (service storage), lecture seule
+
+
+def _safe(rel, allow_ext=False):
+    """Résout rel sous MEDIA_ROOT ; lève ValueError si path-traversal. `allow_ext` : une ENTRÉE
+    peut aussi être un chemin absolu sous /mnt/ext (dossier réseau) — jamais une sortie, le
+    montage est en lecture seule."""
+    rel = rel or ""
+    if allow_ext and (rel == EXT_ROOT or rel.startswith(EXT_ROOT + "/")):
+        root = os.path.realpath(EXT_ROOT)
+        target = os.path.realpath(rel)
+    else:
+        root = os.path.realpath(MEDIA_ROOT)
+        target = os.path.realpath(os.path.join(MEDIA_ROOT, rel.lstrip("/")))
+    if target != root and not target.startswith(root + os.sep):
         raise ValueError("path traversal refusé")
     return target
 
@@ -296,7 +307,7 @@ def _job_worker():
             params  = json.loads(job["params"] or "{{}}")
         except Exception:
             params  = {{}}
-        inp     = _safe(job["input"])
+        inp     = _safe(job["input"], allow_ext=True)
         out     = _safe(job["output"])
 
         # Créer le dossier de sortie si besoin
@@ -629,7 +640,7 @@ class ControlHandler(BaseHTTPRequestHandler):
             if not inp:
                 self._reply(400, {{"error": "input manquant"}}); return
             try:
-                _safe(inp)
+                _safe(inp, allow_ext=True)
             except ValueError:
                 self._reply(403, {{"error": "chemin invalide"}}); return
             # Générer nom de sortie si absent
