@@ -74,7 +74,7 @@ def _parse_meta(v):
     déjà un dict. Clés de base de la base des médias : title, description, keywords ; les autres
     sont ses champs personnalisés (Réglages → Médias)."""
     if isinstance(v, dict):
-        return {{str(k).strip(): str(x).strip() for k, x in v.items() if str(k).strip()}}
+        return {{str(k).strip(): str(x).strip() for k, x in v.items() if str(k).strip() and str(x).strip()}}
     out = {{}}
     for line in str(v or "").splitlines():
         if "=" in line:
@@ -84,8 +84,11 @@ def _parse_meta(v):
     return out
 
 
-# Métadonnées posées sur TOUTES les sorties de ce transcodeur (réglage `output_meta`).
-OUTPUT_META = _parse_meta(CONFIG.get("output_meta"))
+# Métadonnées posées sur TOUTES les sorties de ce transcodeur. Le formulaire de l'interface les
+# PERSISTE dans la base du conteneur (réglage `output_meta`, un dict) et elles s'appliquent à
+# chaud ; tant que rien n'a été enregistré, l'ancien réglage texte du déploiement (« clé = valeur »)
+# sert d'amorce. Une fois enregistré, même vide, le formulaire fait foi.
+LEGACY_OUTPUT_META = _parse_meta(CONFIG.get("output_meta"))
 # Jobs simultanés : réglable À CHAUD (/concurrency, UI, macros) et PERSISTÉ dans la base du
 # conteneur — la valeur réglée survit au redéploiement. `max_concurrent` du déploiement (< 0.7.0
 # il était dans le config_schema) ne sert plus qu'à amorcer une base qui n'a jamais été réglée.
@@ -283,6 +286,13 @@ def _get_setting(key, default=None):
 def _set_setting(key, value):
     _db_exec("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
              (key, json.dumps(value)))
+
+
+def _output_meta():
+    """Métadonnées des sorties en vigueur : le réglage enregistré (dict, ou texte hérité) s'il
+    existe, sinon l'amorce du déploiement."""
+    saved = _get_setting("output_meta")
+    return _parse_meta(saved) if saved is not None else dict(LEGACY_OUTPUT_META)
 
 
 # ─── Sécurité chemin ──────────────────────────────────────────────────────────
@@ -1167,7 +1177,7 @@ def _write_output_sidecar(job, params, inp, out, info):
     esc = _sx.escape
     j = _db_rows("SELECT * FROM jobs WHERE id=?", (job["id"],))
     row = j[0] if j else {{}}
-    meta = dict(OUTPUT_META)
+    meta = _output_meta()
     meta.update(_parse_meta(params.get("meta") or {{}}))
     origin = params.get("_origin") or {{}}
     preset = params.get("preset") or params.get("audio_preset") or ""
@@ -1872,6 +1882,9 @@ class ControlHandler(BaseHTTPRequestHandler):
             st.update(_counts())
             self._reply(200, st)
 
+        elif path == "/meta":
+            self._reply(200, {{"ok": True, "meta": _output_meta()}})
+
         elif path == "/presets":
             self._reply(200, _presets_payload())
 
@@ -2085,6 +2098,15 @@ class ControlHandler(BaseHTTPRequestHandler):
             except PlanError as e:
                 self._reply(400, {{"ok": False, "error": str(e)}}); return
             self._reply(200, {{"ok": True, "max_concurrent": n}})
+
+        elif path == "/meta":
+            m = body.get("meta")
+            if not isinstance(m, (dict, str)):
+                self._reply(400, {{"ok": False, "error": "meta : objet clé/valeur attendu"}}); return
+            m = _parse_meta(m)
+            _set_setting("output_meta", m)
+            log("métadonnées des sorties : %d champ(s)" % len(m))
+            self._reply(200, {{"ok": True, "meta": m}})
 
         elif path == "/delete_job":
             job_id = body.get("id")

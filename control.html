@@ -64,6 +64,7 @@
       <span data-i18n="plugin.transcoder.queue">File d'attente</span> <span class="tc-queue-badge" style="display:none"></span>
     </button>
     <button class="tc-tab" data-tab="watchfolders" role="tab">Watchfolders</button>
+    <button class="tc-tab" data-tab="outmeta" role="tab" data-i18n="plugin.transcoder.tab_meta">Métadonnées</button>
   </div>
 
   <!-- ── Onglet Conversion ────────────────────────────────────────────────── -->
@@ -288,6 +289,16 @@
     <div class="tc-q-more" style="display:none"></div>
   </div>
 
+  <!-- ── Onglet Métadonnées des sorties ───────────────────────────────────── -->
+  <div class="tc-panel" data-panel="outmeta" style="display:none">
+    <div class="tc-outmeta-wrap">
+      <p class="tc-muted" data-i18n="plugin.transcoder.outmeta_help">Posées sur TOUTES les sorties de ce transcodeur dans la base des médias. Un dossier de dépôt peut en ajouter ou en remplacer.</p>
+      <div class="tc-outmeta-form"></div>
+      <button class="btn btn-blue tc-outmeta-save" data-i18n="plugin.transcoder.save">Enregistrer</button>
+      <span class="tc-outmeta-info tc-muted"></span>
+    </div>
+  </div>
+
   <!-- ── Onglet Watchfolders ───────────────────────────────────────────────── -->
   <div class="tc-panel" data-panel="watchfolders" style="display:none">
     <div class="tc-wf-list"></div>
@@ -331,10 +342,10 @@
           <input class="tc-wf-loudness" type="checkbox">
           <span class="tc-field-label" data-i18n="plugin.transcoder.loudness">Normaliser EBU R128 (−23 LUFS)</span>
         </label>
-        <label class="tc-field tc-field-wide">
+        <div class="tc-field tc-field-wide">
           <span class="tc-field-label" data-i18n="plugin.transcoder.wf_meta">Métadonnées des sorties (base des médias)</span>
-          <textarea class="tc-wf-meta" rows="3" data-i18n-ph="plugin.transcoder.wf_meta_ph" placeholder="title = Interview&#10;emission = JT 20h&#10;keywords = archives, sport"></textarea>
-        </label>
+          <div class="tc-wf-meta"></div>
+        </div>
         <label class="tc-field tc-field-check">
           <input class="tc-wf-delete" type="checkbox">
           <span class="tc-field-label" data-i18n="plugin.transcoder.del_source">Supprimer le fichier source après traitement</span>

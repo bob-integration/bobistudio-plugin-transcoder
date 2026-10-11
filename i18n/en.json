@@ -173,5 +173,15 @@
   "plugin.transcoder.d_threads": "Threads",
   "plugin.transcoder.d_threads_v": "{t} ({c} cores ÷ {n} concurrent)",
   "plugin.transcoder.wf_meta": "Output metadata (media database)",
-  "plugin.transcoder.wf_meta_ph": "title = Interview\nshow = Evening news\nkeywords = archive, sport"
+  "plugin.transcoder.tab_meta": "Metadata",
+  "plugin.transcoder.outmeta_help": "Applied to EVERY output of this transcoder in the media database. A watch folder can add to or override them.",
+  "plugin.transcoder.meta_title": "Title",
+  "plugin.transcoder.meta_desc": "Description",
+  "plugin.transcoder.meta_kw": "Keywords",
+  "plugin.transcoder.meta_key": "key",
+  "plugin.transcoder.meta_val": "value",
+  "plugin.transcoder.meta_free": "Free line",
+  "plugin.transcoder.meta_saved": "Output metadata saved",
+  "plugin.transcoder.yes": "Yes",
+  "plugin.transcoder.no": "No"
 }

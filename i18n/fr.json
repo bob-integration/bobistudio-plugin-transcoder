@@ -173,5 +173,15 @@
   "plugin.transcoder.d_threads": "Threads",
   "plugin.transcoder.d_threads_v": "{t} ({c} cœurs ÷ {n} simultanés)",
   "plugin.transcoder.wf_meta": "Métadonnées des sorties (base des médias)",
-  "plugin.transcoder.wf_meta_ph": "title = Interview\nemission = JT 20h\nkeywords = archives, sport"
+  "plugin.transcoder.tab_meta": "Métadonnées",
+  "plugin.transcoder.outmeta_help": "Posées sur TOUTES les sorties de ce transcodeur dans la base des médias. Un dossier de dépôt peut en ajouter ou en remplacer.",
+  "plugin.transcoder.meta_title": "Titre",
+  "plugin.transcoder.meta_desc": "Description",
+  "plugin.transcoder.meta_kw": "Mots-clés",
+  "plugin.transcoder.meta_key": "clé",
+  "plugin.transcoder.meta_val": "valeur",
+  "plugin.transcoder.meta_free": "Ligne libre",
+  "plugin.transcoder.meta_saved": "Métadonnées des sorties enregistrées",
+  "plugin.transcoder.yes": "Oui",
+  "plugin.transcoder.no": "Non"
 }

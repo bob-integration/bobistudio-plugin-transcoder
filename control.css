@@ -378,4 +378,10 @@ details.tc-dsec > summary.tc-dsec-hd { cursor:pointer; }
 .tc-field-inline { flex-direction:row; align-items:center; gap:6px; margin-right:auto; }
 
 .tc-field-wide { grid-column:1 / -1; }
-.tc-wf-meta { width:100%; font-family:var(--font-mono); font-size:0.85em; background:var(--bg-input); color:var(--text); border:1px solid var(--border-soft); border-radius:4px; padding:6px 8px; }
+.tc-wf-meta, .tc-outmeta-form { width:100%; }
+.tc-outmeta-wrap { padding:10px 14px; display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
+.tc-meta-form { display:flex; flex-direction:column; gap:6px; }
+.tc-meta-row { display:grid; grid-template-columns:140px 1fr; gap:8px; align-items:start; }
+.tc-meta-ctl, .tc-meta-fk, .tc-meta-fv { width:100%; box-sizing:border-box; font-size:0.85em; background:var(--bg-input); color:var(--text); border:1px solid var(--border-soft); border-radius:4px; padding:4px 8px; }
+.tc-meta-free { display:grid; grid-template-columns:140px 1fr auto; gap:8px; align-items:center; }
+.tc-meta-add { align-self:flex-start; }

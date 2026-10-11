@@ -1,7 +1,12 @@
 {
-  "version": "0.9.2",
+  "version": "0.9.3",
   "date": "2026-10-11",
   "changes": {
+    "Métadonnées des sorties : un formulaire (0.9.3)": [
+      "★ Le réglage « Métadonnées des sorties » n'est plus un texte « clé = valeur » : un onglet « Métadonnées » propose les champs de la base des médias (titre, description, mots-clés + champs personnalisés, chacun avec le contrôle de son type — liste pour un enum, case oui/non, date, nombre) et des lignes libres pour toute autre clé. Même formulaire pour les métadonnées de chaque dossier de dépôt.",
+      "Enregistré dans la base du conteneur (POST /meta, lisible en GET), appliqué À CHAUD sans redéploiement ; exposé aux macros (action « Métadonnées des sorties »). L'ancien réglage texte du déploiement ne sert plus que d'amorce tant que rien n'est enregistré (lecture texte ou dict conservée).",
+      "REDÉPLOIEMENT du conteneur requis."
+    ],
     "Ferme de transcodage (0.9.2)": [
       "★ Le transcoder peut travailler pour la FERME de l'orchestrateur (Médias → Ferme de transcodage) : une file commune, des transcoders inscrits sur plusieurs nœuds. L'orchestrateur lui confie un job quand il a une place libre ; sa propre file, ses watchfolders et ses réglages ne changent pas.",
       "★ Source DISTANTE : ffmpeg lit en HTTP (avec Range) un fichier servi par le transcoder du nœud qui le détient — aucune copie. Sinon l'hôte de ce nœud l'envoie (PUT), et la sortie revient sur le nœud de la source (tirée par son transcoder, ou par l'hôte). Copies de travail sous `.farm/` (caché, ignoré par la base des médias), effacées ensuite.",

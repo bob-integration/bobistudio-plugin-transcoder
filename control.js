@@ -695,6 +695,119 @@ window.MXLPlugins["transcoder"] = {
       loadJobs();
     };
 
+    // ── Formulaire de métadonnées (base des médias) ───────────────────────
+    // Propose les champs DÉFINIS dans la base (titre / description / mots-clés + champs
+    // personnalisés, /api/media/fields), chacun avec le contrôle de son type ; toute autre clé
+    // se pose par une ligne libre. Sert au réglage du transcodeur ET à chaque dossier de dépôt.
+    let _metaDefs = null;
+    async function metaDefs() {
+      if (_metaDefs) return _metaDefs;
+      const base = [
+        { key: 'title', label: T('plugin.transcoder.meta_title', 'Titre'), type: 'text' },
+        { key: 'description', label: T('plugin.transcoder.meta_desc', 'Description'), type: 'longtext' },
+        { key: 'keywords', label: T('plugin.transcoder.meta_kw', 'Mots-clés'), type: 'text' },
+      ];
+      let custom = [];
+      try {
+        const r = await fetch('/api/media/fields');
+        if (r.ok) custom = (await r.json()).fields || [];
+      } catch (e) { /* base des médias injoignable : les champs de base et les lignes libres restent */ }
+      _metaDefs = base.concat(custom);
+      return _metaDefs;
+    }
+    function metaControl(def, value) {
+      const opt = o => (o && typeof o === 'object') ? { v: o.value, l: o.label || o.value } : { v: o, l: o };
+      let c;
+      if (def.type === 'longtext') { c = document.createElement('textarea'); c.rows = 2; c.value = value; }
+      else if (def.type === 'enum') {
+        c = document.createElement('select');
+        c.appendChild(new Option('—', ''));
+        (def.options || []).map(opt).forEach(o => c.appendChild(new Option(o.l, o.v)));
+        if (value && ![...c.options].some(o => o.value === value)) c.appendChild(new Option(value, value));
+        c.value = value;
+      } else if (def.type === 'bool') {
+        c = document.createElement('select');
+        c.appendChild(new Option('—', ''));
+        c.appendChild(new Option(T('plugin.transcoder.yes', 'Oui'), 'true'));
+        c.appendChild(new Option(T('plugin.transcoder.no', 'Non'), 'false'));
+        c.value = ['oui', '1'].includes(value) ? 'true' : (value === 'non' || value === '0' ? 'false' : value);
+      } else {
+        c = document.createElement('input');
+        c.type = def.type === 'number' ? 'number' : (def.type === 'date' ? 'date' : 'text');
+        if (def.type === 'number') c.step = 'any';
+        c.value = value;
+      }
+      c.className = 'tc-meta-ctl';
+      return c;
+    }
+    // host : conteneur vide. → { set(dict), get() → dict } (get ignore les valeurs vides)
+    function metaForm(host) {
+      host.classList.add('tc-meta-form');
+      let values = {};
+      const rows = [];   // { key, ctl } pour les champs définis
+      let defs = [];
+      function addFree(k, v) {
+        const row = document.createElement('div'); row.className = 'tc-meta-free';
+        const ik = document.createElement('input'); ik.type = 'text'; ik.className = 'tc-meta-fk'; ik.value = k || '';
+        ik.placeholder = T('plugin.transcoder.meta_key', 'clé');
+        const iv = document.createElement('input'); iv.type = 'text'; iv.className = 'tc-meta-fv'; iv.value = v || '';
+        iv.placeholder = T('plugin.transcoder.meta_val', 'valeur');
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'tc-wf-del'; x.textContent = '×';
+        x.onclick = () => row.remove();
+        row.append(ik, iv, x);
+        host.querySelector('.tc-meta-frees').appendChild(row);
+      }
+      async function render() {
+        defs = await metaDefs();
+        host.innerHTML = '';
+        rows.length = 0;
+        const known = new Set(defs.map(d => d.key));
+        defs.forEach(d => {
+          const lab = document.createElement('label'); lab.className = 'tc-meta-row';
+          const sp = document.createElement('span'); sp.className = 'tc-field-label'; sp.textContent = d.label || d.key;
+          sp.title = d.key;
+          const ctl = metaControl(d, values[d.key] != null ? String(values[d.key]) : '');
+          lab.append(sp, ctl); host.appendChild(lab);
+          rows.push({ key: d.key, ctl });
+        });
+        const fr = document.createElement('div'); fr.className = 'tc-meta-frees'; host.appendChild(fr);
+        Object.keys(values).filter(k => !known.has(k)).forEach(k => addFree(k, String(values[k])));
+        const add = document.createElement('button'); add.type = 'button'; add.className = 'btn tc-meta-add';
+        add.textContent = '+ ' + T('plugin.transcoder.meta_free', 'Ligne libre');
+        add.onclick = () => addFree('', '');
+        host.appendChild(add);
+      }
+      const ready = render();
+      return {
+        ready,
+        async set(d) { values = Object.assign({}, d || {}); await render(); },
+        get() {
+          const out = {};
+          rows.forEach(r => { const v = String(r.ctl.value || '').trim(); if (v) out[r.key] = v; });
+          host.querySelectorAll('.tc-meta-free').forEach(f => {
+            const k = f.querySelector('.tc-meta-fk').value.trim(), v = f.querySelector('.tc-meta-fv').value.trim();
+            if (k && v) out[k] = v;
+          });
+          return out;
+        },
+      };
+    }
+
+    // Onglet « Métadonnées » : réglage du transcodeur, appliqué à toutes les sorties.
+    const outMeta = metaForm($('.tc-outmeta-form'));
+    (async () => {
+      try {
+        const d = await (await api('/meta')).json();
+        await outMeta.set(d.meta || {});
+      } catch (e) { $('.tc-outmeta-info').textContent = T('plugin.transcoder.error', 'Erreur') + ' : ' + e; }
+    })();
+    $('.tc-outmeta-save').onclick = async () => {
+      const r = await api('/meta', { meta: outMeta.get() });
+      const d = await r.json();
+      if (d.ok) toast(T('plugin.transcoder.meta_saved', 'Métadonnées des sorties enregistrées'), 'info');
+      else toast(d.error || T('plugin.transcoder.error', 'Erreur'), 'error');
+    };
+
     // ── Watchfolders ──────────────────────────────────────────────────────
     function fillWfPresets() {
       const op = $('.tc-wf-op').value;
@@ -752,6 +865,7 @@ window.MXLPlugins["transcoder"] = {
       });
     }
 
+    const wfMeta = metaForm($('.tc-wf-meta'));
     $('.tc-wf-add-btn').onclick = async () => {
       const inDir  = $('.tc-wf-indir').value.trim();
       const outDir = $('.tc-wf-outdir').value.trim();
@@ -766,8 +880,7 @@ window.MXLPlugins["transcoder"] = {
       if ($('.tc-wf-loudness').checked) params.loudness = true;
       if ($('.tc-wf-priority').value !== 'normal') params.priority = $('.tc-wf-priority').value;
       // Métadonnées posées sur les sorties de CE dossier (en plus de celles du transcodeur, ⚙).
-      const meta = {};
-      $('.tc-wf-meta').value.split('\n').forEach(l => { const i = l.indexOf('='); if (i > 0 && l.slice(i + 1).trim()) meta[l.slice(0, i).trim()] = l.slice(i + 1).trim(); });
+      const meta = wfMeta.get();
       if (Object.keys(meta).length) params.meta = meta;
       const r = await api('/watchfolder/add', {
         name, input_dir: inDir, output_dir: outDir,
@@ -781,7 +894,7 @@ window.MXLPlugins["transcoder"] = {
         $('.tc-wf-outdir').value = '';
         $('.tc-wf-delete').checked = false;
         $('.tc-wf-loudness').checked = false;
-        $('.tc-wf-meta').value = '';
+        wfMeta.set({});
         loadWatchfolders();
       } else { toast(d.error || T('plugin.transcoder.error','Erreur'), 'error'); }
     };
