@@ -9,8 +9,8 @@
   },
   "runtime": "docker",
   "image": "media",
-  "version": "0.5.0",
-  "description": "Conversion de fichiers vidéo/audio : transcodage, extraction audio, slate vidéo, watchfolder automatique.",
+  "version": "0.9.0",
+  "description": "Conversion de fichiers vidéo/audio : presets broadcast (XDCAM HD422, AVC-Intra, ProRes, DNxHD/HR), audio multipiste PCM conservé, entrelacé respecté, loudness EBU R128, watchfolders.",
   "nav": {
     "section": "medias",
     "label": "Medias",
@@ -25,17 +25,16 @@
   },
   "deploy_defaults": {
     "media_root": "/mnt/media",
-    "max_concurrent": 1,
     "log_level": "info"
   },
   "config_schema": [
     {
-      "key": "max_concurrent",
-      "label": "Jobs parallèles",
-      "type": "number",
-      "min": 1,
-      "max": 4,
-      "default": 1
+      "key": "output_meta",
+      "type": "textarea",
+      "label": "Métadonnées des sorties",
+      "help": "Posées sur TOUTES les sorties de ce transcodeur dans la base des médias, une par ligne « clé = valeur » : title, description, keywords, ou la clé d'un champ personnalisé (Réglages → Médias → Base des médias). Un dossier de dépôt peut en ajouter ou en remplacer. Les sorties sont aussi rattachées au projet du transcodeur.",
+      "default": "",
+      "scope": "user"
     },
     {
       "key": "log_level",
@@ -66,7 +65,8 @@
   ],
   "media_volume": true,
   "resources": {
-    "priority": "batch"
+    "priority": "batch",
+    "reservable": true
   },
   "wiring": {
     "produces": [],
@@ -77,22 +77,310 @@
     "endpoints": [
       "/state",
       "/jobs",
+      "/job",
       "/submit",
       "/cancel",
       "/delete_job",
+      "/concurrency",
+      "/purge",
+      "/retry",
+      "/priority",
       "/watchfolders",
       "/watchfolder/add",
       "/watchfolder/delete",
       "/watchfolder/toggle",
       "/browse",
+      "/probe",
+      "/presets",
       "/project_format",
       "/log_level"
     ],
     "read_endpoints": [
-      "/state"
+      "/state",
+      "/presets",
+      "/jobs",
+      "/job"
     ]
   },
   "actions": [
+    {
+      "id": "submit",
+      "label": "Lancer une conversion",
+      "endpoint": "/submit",
+      "params": [
+        {
+          "key": "operation",
+          "label": "Opération",
+          "type": "text",
+          "default": "video",
+          "options": [
+            {
+              "value": "video",
+              "label": "Vidéo → Vidéo"
+            },
+            {
+              "value": "audio",
+              "label": "Audio → Audio"
+            },
+            {
+              "value": "extract",
+              "label": "Extraire audio"
+            },
+            {
+              "value": "slate",
+              "label": "Audio → Vidéo"
+            }
+          ]
+        },
+        {
+          "key": "input",
+          "label": "Fichier source (relatif à /mnt/media, ou /mnt/ext/…)",
+          "type": "text"
+        },
+        {
+          "key": "priority",
+          "label": "Priorité",
+          "type": "text",
+          "optional": true,
+          "options": [
+            {
+              "value": "urgent",
+              "label": "Urgente"
+            },
+            {
+              "value": "high",
+              "label": "Haute"
+            },
+            {
+              "value": "normal",
+              "label": "Normale"
+            },
+            {
+              "value": "low",
+              "label": "Basse"
+            }
+          ]
+        },
+        {
+          "key": "preset",
+          "label": "Preset",
+          "type": "text",
+          "optional": true,
+          "options_endpoint": "/presets",
+          "options_path": "all",
+          "option_value": "id",
+          "option_label": "label"
+        },
+        {
+          "key": "cadence",
+          "label": "Cadence",
+          "type": "text",
+          "optional": true,
+          "options": [
+            {
+              "value": "",
+              "label": "Comme la source"
+            },
+            {
+              "value": "23.976p",
+              "label": "23.976p"
+            },
+            {
+              "value": "24p",
+              "label": "24p"
+            },
+            {
+              "value": "25p",
+              "label": "25p"
+            },
+            {
+              "value": "29.97p",
+              "label": "29.97p"
+            },
+            {
+              "value": "30p",
+              "label": "30p"
+            },
+            {
+              "value": "50p",
+              "label": "50p"
+            },
+            {
+              "value": "59.94p",
+              "label": "59.94p"
+            },
+            {
+              "value": "60p",
+              "label": "60p"
+            },
+            {
+              "value": "50i",
+              "label": "50i"
+            },
+            {
+              "value": "59.94i",
+              "label": "59.94i"
+            }
+          ]
+        },
+        {
+          "key": "audio",
+          "label": "Audio",
+          "type": "text",
+          "optional": true,
+          "options": [
+            {
+              "value": "auto",
+              "label": "Selon le preset"
+            },
+            {
+              "value": "tracks",
+              "label": "Pistes telles quelles"
+            },
+            {
+              "value": "mono",
+              "label": "Une piste mono par canal"
+            },
+            {
+              "value": "stereo",
+              "label": "Programme stéréo (2 premiers canaux)"
+            },
+            {
+              "value": "poly",
+              "label": "Une piste polyphonique"
+            },
+            {
+              "value": "none",
+              "label": "Sans audio"
+            }
+          ]
+        },
+        {
+          "key": "loudness",
+          "label": "Normaliser EBU R128 (−23 LUFS)",
+          "type": "bool",
+          "optional": true
+        },
+        {
+          "key": "in_point",
+          "label": "Point d'entrée (s ou HH:MM:SS.ms)",
+          "type": "text",
+          "optional": true
+        },
+        {
+          "key": "out_point",
+          "label": "Point de sortie (s ou HH:MM:SS.ms)",
+          "type": "text",
+          "optional": true
+        },
+        {
+          "key": "output_dir",
+          "label": "Dossier de sortie (relatif à /mnt/media)",
+          "type": "text",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "concurrency",
+      "label": "Jobs simultanés",
+      "endpoint": "/concurrency",
+      "params": [
+        {
+          "key": "max_concurrent",
+          "label": "Jobs simultanés (1 à 8)",
+          "type": "number",
+          "default": 1
+        }
+      ]
+    },
+    {
+      "id": "priority",
+      "label": "Changer la priorité d'un job",
+      "endpoint": "/priority",
+      "params": [
+        {
+          "key": "id",
+          "label": "Job",
+          "type": "number",
+          "options_endpoint": "/jobs",
+          "options_path": "jobs",
+          "option_value": "id",
+          "option_label": "input"
+        },
+        {
+          "key": "priority",
+          "label": "Priorité",
+          "type": "text",
+          "default": "high",
+          "options": [
+            {
+              "value": "urgent",
+              "label": "Urgente"
+            },
+            {
+              "value": "high",
+              "label": "Haute"
+            },
+            {
+              "value": "normal",
+              "label": "Normale"
+            },
+            {
+              "value": "low",
+              "label": "Basse"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "label": "Relancer un job terminé",
+      "endpoint": "/retry",
+      "params": [
+        {
+          "key": "id",
+          "label": "Job",
+          "type": "number",
+          "options_endpoint": "/jobs",
+          "options_path": "jobs",
+          "option_value": "id",
+          "option_label": "input"
+        }
+      ]
+    },
+    {
+      "id": "purge",
+      "label": "Purger la file (terminés)",
+      "endpoint": "/purge",
+      "params": [
+        {
+          "key": "status",
+          "label": "Statuts",
+          "type": "text",
+          "default": "done,cancelled",
+          "options": [
+            {
+              "value": "done,cancelled",
+              "label": "Terminés et annulés"
+            },
+            {
+              "value": "done",
+              "label": "Terminés"
+            },
+            {
+              "value": "failed",
+              "label": "En échec"
+            },
+            {
+              "value": "done,cancelled,failed",
+              "label": "Tous les jobs finis"
+            }
+          ]
+        }
+      ]
+    },
     {
       "id": "wf_toggle",
       "label": "Watchfolder : activer/désactiver (bascule)",
@@ -178,10 +466,53 @@
       "endpoint": "/state",
       "path": "watchfolders_active",
       "type": "number"
+    },
+    {
+      "id": "jobs_failed",
+      "label": "Jobs en échec",
+      "endpoint": "/state",
+      "path": "jobs_failed",
+      "type": "number"
+    },
+    {
+      "id": "last_job_id",
+      "label": "Dernier job terminé (n°)",
+      "endpoint": "/state",
+      "path": "last_job_id",
+      "type": "number"
+    },
+    {
+      "id": "last_job_status",
+      "label": "Dernier job terminé (statut)",
+      "endpoint": "/state",
+      "path": "last_job_status",
+      "type": "text"
+    },
+    {
+      "id": "max_concurrent",
+      "label": "Jobs simultanés autorisés",
+      "endpoint": "/state",
+      "path": "max_concurrent",
+      "type": "number"
     }
   ],
   "param_tree": {
     "global_groups": [
+      {
+        "label": "File de jobs",
+        "endpoint": "/concurrency",
+        "fields": {
+          "max_concurrent": {
+            "label": "Jobs simultanés",
+            "type": "number",
+            "min": 1,
+            "max": 8,
+            "default": 1,
+            "path": "max_concurrent",
+            "step": 1
+          }
+        }
+      },
       {
         "label": "Journal (diagnostic)",
         "endpoint": "/log_level",

@@ -1,7 +1,52 @@
 {
-  "version": "0.5.0",
-  "date": "2026-10-10",
+  "version": "0.9.0",
+  "date": "2026-10-11",
   "changes": {
+    "★ Chaque sortie dans la base des médias, avec tout ce que le travail sait (0.9.0)": [
+      "★ Chaque sortie réussie reçoit un sidecar `<sortie>.xml` (schéma <media> du recorder) : identité, `origin=\"transcoder\"`, `derived_from` = le média SOURCE (lu dans le sidecar de l'entrée ou transmis par la base des médias), et un bloc <transcode> (JSON) : opération, préréglage, paramètres, source (chemin, fiche technique), plan vidéo / audio réellement appliqué, écarts et remarques, loudness (mesurée, crête, gain, cible), fils, durée d'encodage et facteur temps réel, commande ffmpeg, versions de ffmpeg et du transcodeur, demandeur, dossier de dépôt, horodatages. La base des médias importe la sortie d'elle-même, la relie à sa source (« proxy » ou version transcodée) et lui fait hériter des métadonnées de la source.",
+      "★ Réglage « Métadonnées des sorties » (⚙) : « clé = valeur » par ligne, posées sur TOUTES les sorties (title, description, keywords ou un champ personnalisé de la base). Chaque dossier de dépôt peut en ajouter (champ du formulaire). Les sorties sont rattachées au projet du transcodeur.",
+      "Vérifié le 2026-10-11 : dnxhd 1080p50 → H.264 Proxy envoyé depuis la base, sortie importée avec sa filiation, son plan, sa durée d'encodage et les métadonnées du réglage."
+    ],
+    "Ressources : cœurs réservés, part de chaque job (0.8.0)": [
+      "★ MODE CPU par conteneur (page Containers → volet Ressources) : « Partagé » (défaut, inchangé : pool commun du nœud, poids faible, cède au temps réel ; « Cœurs » est un plafond) ou « Réservé » (« Cœurs » cœurs DÉDIÉS attribués par le pool de cœurs du nœud, retirés du pool des autres, poids normal). Réserver tout un nœud = donner le nombre de cœurs de son pool. Repasser en partagé rend les cœurs au nœud. Le changement recrée le conteneur (la file survit).",
+      "★ PART DE CHAQUE JOB : chaque ffmpeg est borné à cœurs utilisables ÷ jobs simultanés (décodage, filtres, encodage ; pool x265 compris, qui ignore `-threads` : 16 threads mesurés au lieu de 2). Avant, 8 jobs lançaient chacun autant de threads que le conteneur voit de cœurs. Les cœurs utilisables sont lus dans le conteneur (cpuset, quota `--cpus`), pas sur l'hôte.",
+      "La barre de la file affiche « N cœurs · T par job » ; le détail d'un job, les threads qu'il a reçus. `/state` publie `usable_cpus` et `threads_per_job`.",
+      "REDÉPLOIEMENT du conteneur requis."
+    ],
+    "File d'attente : détail, priorités, parallélisme, recherche (0.7.0)": [
+      "★ Clic sur une ligne : le détail du job se déplie — fichiers (chemins complets, taille produite), demande (preset, cadence, audio, loudness, plage, priorité, origine), ce que fait le job (plan vidéo/audio, loudness mesurée, écarts), source analysée, exécution (créé, démarré, attente en file, durée, et EN DIRECT : progression, temps restant, vitesse × temps réel, fps, image, débit), erreur, fin du journal ffmpeg, commande ffmpeg copiable. Rafraîchi toutes les 2 s tant qu'il est ouvert ; reste ouvert pendant les rafraîchissements.",
+      "★ JOBS SIMULTANÉS réglables À CHAUD (1 à 8) depuis la file, par macro (action + param_tree) et par POST /concurrency ; la valeur est PERSISTÉE dans la base du conteneur et survit au redéploiement. Baisser la limite n'interrompt aucun job lancé. Le champ `max_concurrent` quitte le formulaire de déploiement : il n'amorce plus qu'une base jamais réglée.",
+      "★ PRIORITÉS : urgente / haute / normale / basse, à la soumission (UI, macro, watchfolder) et modifiables tant que le job attend (POST /priority). La file sert la plus haute d'abord, puis l'ordre d'arrivée ; un job lancé n'est pas préempté. Le rang de chaque job en attente est affiché.",
+      "★ RECHERCHE ET FILTRES : texte (nom de source ou de sortie), statut (tous, actifs, terminés, en échec, annulés — avec leurs comptes), mode. Filtrage côté conteneur (`/jobs?status=&type=&q=&limit=&offset=`).",
+      "Relancer un job terminé, en échec ou annulé (POST /retry) ; purger les terminés/annulés (POST /purge — un job dont le worker n'a pas fini n'est pas touché ; les fichiers produits restent). Actions de macro correspondantes.",
+      "En-tête : « N en cours · M en attente » et « r/n simultanés » ; la pastille s'allume enfin (l'attribut était posé sur le conteneur de montage, la CSS le cherchait sur le plugin). La « durée » est le temps d'EXÉCUTION (elle comptait l'attente en file). La file se rafraîchit aussi au repos (8 s) : un job créé par un watchfolder apparaît sans recharger.",
+      "Au redémarrage, le fichier temporaire d'un encodage interrompu est supprimé.",
+      "REDÉPLOIEMENT du conteneur requis."
+    ],
+    "★ Audio broadcast conservé, entrelacé respecté, presets réels (0.6.0)": [
+      "★ AUDIO : avant 0.6.0, TOUTE sortie vidéo recevait de l'AAC 192k, et ffmpeg ne gardait qu'UNE piste — un MXF à 16 pistes mono en perdait 15, sans message. Désormais chaque preset déclare son audio : PCM 24 bits / 48 kHz pour les masters et les MXF de livraison, AAC pour le MP4. Disposition au choix (`audio`) : pistes telles quelles, une piste mono par canal, programme stéréo (2 premiers canaux, quelle que soit leur organisation), une piste polyphonique, ou sans audio. Un conteneur à piste unique (WAV, MP3…) reçoit une piste polyphonique (sans perte) ou le programme stéréo (avec perte), et le job le DIT.",
+      "★ ENTRELACÉ : `scale` sur une source 1080i mélangeait les deux trames et `-r` doublait/supprimait des images. Le balayage source est lu (`field_order`), sinon DÉTECTÉ par idet, ou forcé (`src_scan`). Désentrelacement bwdif, réentrelacement à la trame haute, PsF quand la cadence est égale, drapeaux d'entrelacé à l'encodage. Nouveau paramètre `cadence` (« 25p », « 50i », « 59.94i »… — l'entrelacé compte les CHAMPS, comme Réglages → Vidéo) ; l'ancien `fps` reste lu comme un nombre d'images/s.",
+      "★ PRESETS : les anciens « AVC-Intra 50/100 » n'étaient pas de l'AVC-Intra (x264 4:2:2 intra sans classe) et échouaient TOUJOURS — l'AAC est refusé par le muxer MXF (MXF de 0 octet, mesuré le 2026-10-11). Vrais AVC-Intra 50 (1440×1080 anamorphique), 100 et 200 par la classe x264 ; XDCAM HD422 50 Mb/s en MXF ; ProRes Proxy/LT/422/HQ/4444 ; DNxHD SQ/HQ/HQX (1080) et DNxHR LB/SQ/HQ/HQX. Géométrie normative imposée par le preset ; une sortie entrelacée demandée à un codec qui ne sait pas la coder (DNxHR, H.265) est REFUSÉE avec un message, plutôt que livrée tissée.",
+      "Colorimétrie de sortie étiquetée (BT.709 en HD/UHD, BT.601 en SD) ; conversion de matrice quand l'échelle franchit SD↔HD. Tags posés par filtre : avec ffmpeg 7.1 les options d'encodeur étaient écrasées (« bt709,unknown,unknown »).",
+      "Loudness EBU R128 (`loudness`) : mesure du programme (intégrée + crête vraie) en première passe, puis gain linéaire appliqué à toutes les pistes ; plafonné à −1 dBTP, et le job dit alors quelle loudness il a réellement atteinte. Mesuré : sortie XDCAM à −23,0 LUFS.",
+      "Points d'entrée/sortie (`in_point`, `out_point` : secondes ou HH:MM:SS.ms ; le timecode à images est refusé plutôt que deviné)."
+    ],
+    "Robustesse (0.6.0)": [
+      "★ La FILE D'ATTENTE n'affichait RIEN dans un navigateur depuis la traduction de l'interface : le bouton d'onglet portait `data-i18n` ET le badge de compte ; la traduction effaçait le badge, `renderJobs` plantait sur un badge nul et un `catch(e) {}` avalait l'erreur — l'en-tête restait sur « Prêt », pastille éteinte, jobs en cours compris. Libellé dans son propre span ; une erreur de chargement de la file ou des watchfolders s'AFFICHE désormais. Garde : `tests/check_i18n_sans_enfants.py`.",
+      "Plus d'écrasement : `-y` remplaçait sans prévenir un fichier existant. Un nom pris devient « _1 », « _2 »… (réservation partagée entre jobs parallèles : deux jobs sur la même source se battaient pour le même nom). Écriture dans un fichier caché renommé au succès : une sortie visible est complète, un échec ou une annulation ne laisse rien.",
+      "Un job ne tue plus son worker : un chemin invalide levait hors de tout try, le thread mourait et le job restait « running » pour toujours. Idem pour le scanner de watchfolders (un dossier absent arrêtait TOUS les watchfolders).",
+      "Watchfolder « supprimer la source » : l'option était enregistrée mais jamais appliquée. Appliquée après succès, jamais sur un dossier réseau. Un watchfolder peut surveiller un dossier sous /mnt/ext. Un fichier remplacé sous le même nom est retraité (identité nom + taille + date).",
+      "Paramètres invalides refusés À LA SOUMISSION (preset inconnu — il retombait en silence sur H.264 —, cadence illisible, points incohérents, couleur de slate).",
+      "FLAC : 8 canaux au plus — une extraction polyphonique d'une source à 16 pistes est REFUSÉE avec ce motif (ffmpeg échouait sur « Error while opening encoder »), en proposant WAV ou le programme stéréo.",
+      "Slate : une apostrophe dans le texte cassait le graphe de filtres ; le texte passe désormais par un fichier.",
+      "Chaque job publie ce qu'il a RÉELLEMENT fait (`info` : plan vidéo et audio, loudness, écarts à la demande), affiché dans la file d'attente."
+    ],
+    "Interface et macros (0.6.0)": [
+      "Nouvelle action de macro « Lancer une conversion » (`/submit` : opération, source, preset, cadence, audio, loudness, points, dossier) ; états `jobs_failed`, `last_job_id`, `last_job_status`.",
+      "Endpoints `/presets` (liste unique — l'UI les recopiait à trois endroits) et `/probe` (fiche technique : conteneur, vidéo, balayage, pistes audio).",
+      "Navigateur : bascule Médias du projet / Dossiers réseau ; fiche de la source à la sélection ; aide du preset (géométrie, progressif, audio).",
+      "REDÉPLOIEMENT du conteneur requis."
+    ],
     "Entrée depuis un dossier réseau (0.5.0)": [
       "Un job peut prendre en ENTRÉE un fichier sous /mnt/ext : les dossiers réseau (SMB/NFS) accordés au projet du conteneur par le service Stockage. La sortie reste sous /mnt/media — le montage réseau est en lecture seule."
     ],

@@ -16,7 +16,7 @@
         <label class="tc-field">
           <span class="tc-field-label" data-i18n="plugin.transcoder.resolution">Résolution</span>
           <select class="tc-fmt-res">
-            <option value="">Passthrough</option>
+            <option value="" data-i18n="plugin.transcoder.as_source">Comme la source</option>
             <option value="3840x2160">3840×2160 (UHD)</option>
             <option value="1920x1080">1920×1080 (HD)</option>
             <option value="1280x720">1280×720 (HD 720)</option>
@@ -31,34 +31,20 @@
           <input class="tc-fmt-h" type="number" data-i18n-ph="plugin.transcoder.height_ph" placeholder="Hauteur" min="16" max="4320">
         </div>
         <label class="tc-field">
-          <span class="tc-field-label">FPS</span>
-          <select class="tc-fmt-fps">
-            <option value="">Passthrough</option>
-            <option value="23.976">23.976</option>
-            <option value="25">25</option>
-            <option value="29.97">29.97</option>
-            <option value="50">50</option>
-            <option value="59.94">59.94</option>
-          </select>
+          <span class="tc-field-label" data-i18n="plugin.transcoder.cadence">Cadence</span>
+          <select class="tc-fmt-cadence tc-cadence-list"></select>
         </label>
         <label class="tc-field">
           <span class="tc-field-label" data-i18n="plugin.transcoder.video_codec">Codec vidéo</span>
-          <select class="tc-fmt-vcodec">
-            <option value="h264_standard">H.264 Standard</option>
-            <option value="h264_hq">H.264 HQ</option>
-            <option value="h265_standard">H.265</option>
-            <option value="prores_hq">ProRes HQ</option>
-            <option value="dnxhd_hq">DNxHD HQ</option>
-          </select>
+          <select class="tc-fmt-vcodec tc-vpreset-list"></select>
         </label>
         <label class="tc-field">
           <span class="tc-field-label" data-i18n="plugin.transcoder.audio_codec">Codec audio</span>
-          <select class="tc-fmt-acodec">
-            <option value="aac_192">AAC 192k</option>
-            <option value="aac_256">AAC 256k</option>
-            <option value="wav_pcm">WAV PCM</option>
-            <option value="flac">FLAC</option>
-          </select>
+          <select class="tc-fmt-acodec tc-apreset-list"></select>
+        </label>
+        <label class="tc-field tc-field-check">
+          <input class="tc-fmt-loudness" type="checkbox">
+          <span class="tc-field-label" data-i18n="plugin.transcoder.loudness">Normaliser EBU R128 (−23 LUFS)</span>
         </label>
       </div>
       <div class="tc-fmt-modal-actions">
@@ -71,8 +57,11 @@
   <!-- ── Onglets ──────────────────────────────────────────────────────────── -->
   <div class="tc-tabs" role="tablist">
     <button class="tc-tab active" data-tab="convert" role="tab" data-i18n="plugin.transcoder.conversion">Conversion</button>
-    <button class="tc-tab" data-tab="queue" role="tab" data-i18n="plugin.transcoder.queue">
-      File d'attente <span class="tc-queue-badge" style="display:none"></span>
+    <!-- Le libellé a SON span : la traduction réécrit le textContent de l'élément [data-i18n],
+         et effaçait le badge quand il était porté par le bouton — renderJobs plantait alors sur
+         un badge nul, en silence, et la file n'a jamais rien affiché (corrigé en 0.6.0). -->
+    <button class="tc-tab" data-tab="queue" role="tab">
+      <span data-i18n="plugin.transcoder.queue">File d'attente</span> <span class="tc-queue-badge" style="display:none"></span>
     </button>
     <button class="tc-tab" data-tab="watchfolders" role="tab">Watchfolders</button>
   </div>
@@ -94,6 +83,10 @@
     <!-- Source -->
     <div class="tc-section">
       <div class="tc-section-hd" data-i18n="plugin.transcoder.source">Source</div>
+      <div class="tc-root-group" role="group" style="display:none">
+        <button class="tc-root-btn active" data-root="media" data-i18n="plugin.transcoder.root_media">Médias du projet</button>
+        <button class="tc-root-btn" data-root="ext" data-i18n="plugin.transcoder.root_ext">Dossiers réseau</button>
+      </div>
       <div class="tc-browser-wrap">
         <div class="tc-browser-bar">
           <span class="tc-browser-path">/</span>
@@ -106,6 +99,7 @@
         <span class="tc-selected-name"></span>
         <button class="tc-selected-clear btn">×</button>
       </div>
+      <div class="tc-src-info" style="display:none"></div>
     </div>
 
     <!-- Options selon le mode -->
@@ -114,24 +108,12 @@
       <div class="tc-opts-grid">
         <label class="tc-field">
           <span class="tc-field-label" data-i18n="plugin.transcoder.codec">Codec</span>
-          <select class="tc-opt-preset">
-            <option value="h264_proxy">H.264 Proxy (veryfast, crf 28)</option>
-            <option value="h264_standard" selected>H.264 Standard (medium, crf 23)</option>
-            <option value="h264_hq">H.264 HQ (slow, crf 18)</option>
-            <option value="h265_standard">H.265 Standard</option>
-            <option value="prores_hq">ProRes HQ</option>
-            <option value="ffv1">FFV1 Lossless</option>
-            <option value="dnxhd_sq">DNxHD SQ — 115 Mb/s (1080p25/29.97)</option>
-            <option value="dnxhd_hq">DNxHD HQ — 175 Mb/s</option>
-            <option value="dnxhd_hqx">DNxHD HQX — 220 Mb/s</option>
-            <option value="avcintra_50">AVC-Intra 50 Mb/s</option>
-            <option value="avcintra_100">AVC-Intra 100 Mb/s</option>
-          </select>
+          <select class="tc-opt-preset tc-vpreset-list"></select>
         </label>
         <label class="tc-field">
           <span class="tc-field-label" data-i18n="plugin.transcoder.resolution">Résolution</span>
           <select class="tc-opt-res">
-            <option value="">Passthrough</option>
+            <option value="" data-i18n="plugin.transcoder.as_source">Comme la source</option>
             <option value="3840x2160">3840×2160 (UHD)</option>
             <option value="1920x1080">1920×1080 (HD)</option>
             <option value="1280x720">1280×720 (HD 720)</option>
@@ -146,17 +128,20 @@
           <input class="tc-opt-h" type="number" data-i18n-ph="plugin.transcoder.height_ph" placeholder="Hauteur" min="16" max="4320">
         </div>
         <label class="tc-field">
-          <span class="tc-field-label">FPS</span>
-          <select class="tc-opt-fps">
-            <option value="">Passthrough</option>
-            <option value="23.976">23.976</option>
-            <option value="25">25</option>
-            <option value="29.97">29.97</option>
-            <option value="50">50</option>
-            <option value="59.94">59.94</option>
+          <span class="tc-field-label" data-i18n="plugin.transcoder.cadence">Cadence</span>
+          <select class="tc-opt-cadence tc-cadence-list"></select>
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label" data-i18n="plugin.transcoder.src_scan">Balayage source</span>
+          <select class="tc-opt-src-scan">
+            <option value="auto" data-i18n="plugin.transcoder.scan_auto">Déclaré, sinon détecté</option>
+            <option value="p" data-i18n="plugin.transcoder.scan_p">Progressif</option>
+            <option value="tff" data-i18n="plugin.transcoder.scan_tff">Entrelacé, trame haute d'abord</option>
+            <option value="bff" data-i18n="plugin.transcoder.scan_bff">Entrelacé, trame basse d'abord</option>
           </select>
         </label>
       </div>
+      <div class="tc-preset-hint"></div>
     </div>
 
     <div class="tc-section tc-opts-audio" style="display:none">
@@ -164,14 +149,7 @@
       <div class="tc-opts-grid">
         <label class="tc-field">
           <span class="tc-field-label" data-i18n="plugin.transcoder.format">Format</span>
-          <select class="tc-opt-audio-preset">
-            <option value="aac_192">AAC 192k</option>
-            <option value="aac_256">AAC 256k</option>
-            <option value="mp3_320">MP3 320k</option>
-            <option value="wav_pcm">WAV PCM (s24le)</option>
-            <option value="flac">FLAC</option>
-            <option value="opus_128">Opus 128k</option>
-          </select>
+          <select class="tc-opt-audio-preset tc-apreset-list"></select>
         </label>
       </div>
     </div>
@@ -188,7 +166,7 @@
           <input class="tc-opt-slate-bg" type="text" value="black" placeholder="black / #1a1a1a">
         </label>
         <label class="tc-field">
-          <span class="tc-field-label" data-i18n="plugin.transcoder.text">Texte</span>
+          <span class="tc-field-label" data-i18n="plugin.transcoder.text_color">Couleur du texte</span>
           <input class="tc-opt-slate-fg" type="text" value="white" placeholder="white / #f0f0f0">
         </label>
         <label class="tc-field">
@@ -206,6 +184,43 @@
       </div>
     </div>
 
+    <!-- Audio : disposition des pistes + loudness (tous les modes) -->
+    <div class="tc-section">
+      <div class="tc-section-hd" data-i18n="plugin.transcoder.audio_tracks">Pistes audio</div>
+      <div class="tc-opts-grid">
+        <label class="tc-field">
+          <span class="tc-field-label" data-i18n="plugin.transcoder.audio_layout">Disposition</span>
+          <select class="tc-opt-audio-layout">
+            <option value="auto" data-i18n="plugin.transcoder.layout_auto">Selon le preset</option>
+            <option value="tracks" data-i18n="plugin.transcoder.layout_tracks">Pistes telles quelles</option>
+            <option value="mono" data-i18n="plugin.transcoder.layout_mono">Une piste mono par canal</option>
+            <option value="stereo" data-i18n="plugin.transcoder.layout_stereo">Programme stéréo (2 premiers canaux)</option>
+            <option value="poly" data-i18n="plugin.transcoder.layout_poly">Une piste polyphonique</option>
+            <option value="none" data-i18n="plugin.transcoder.layout_none">Sans audio</option>
+          </select>
+        </label>
+        <label class="tc-field tc-field-check">
+          <input class="tc-opt-loudness" type="checkbox">
+          <span class="tc-field-label" data-i18n="plugin.transcoder.loudness">Normaliser EBU R128 (−23 LUFS)</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Plage -->
+    <div class="tc-section">
+      <div class="tc-section-hd" data-i18n="plugin.transcoder.range">Plage</div>
+      <div class="tc-opts-grid">
+        <label class="tc-field">
+          <span class="tc-field-label" data-i18n="plugin.transcoder.in_point">Entrée</span>
+          <input class="tc-opt-in" type="text" placeholder="00:00:10.0">
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label" data-i18n="plugin.transcoder.out_point">Sortie</span>
+          <input class="tc-opt-out" type="text" placeholder="00:01:30.0">
+        </label>
+      </div>
+    </div>
+
     <!-- Dossier de sortie -->
     <div class="tc-section">
       <div class="tc-section-hd" data-i18n="plugin.transcoder.output">Sortie</div>
@@ -218,6 +233,10 @@
     </div>
 
     <div class="tc-section-actions">
+      <label class="tc-field tc-field-inline">
+        <span class="tc-field-label" data-i18n="plugin.transcoder.priority">Priorité</span>
+        <select class="tc-opt-priority tc-prio-list"></select>
+      </label>
       <button class="btn btn-blue tc-submit" data-i18n="plugin.transcoder.convert">Convertir</button>
       <span class="tc-submit-info"></span>
     </div>
@@ -226,12 +245,38 @@
 
   <!-- ── Onglet File d'attente ─────────────────────────────────────────────── -->
   <div class="tc-panel" data-panel="queue" style="display:none">
+    <div class="tc-q-toolbar">
+      <input class="tc-q-search" type="search" data-i18n-ph="plugin.transcoder.q_search_ph" placeholder="Rechercher un fichier…">
+      <div class="tc-q-chips" role="group">
+        <button class="tc-q-chip active" data-status=""><span data-i18n="plugin.transcoder.q_all">Tous</span> <span class="tc-q-n" data-n="all"></span></button>
+        <button class="tc-q-chip" data-status="active"><span data-i18n="plugin.transcoder.q_active">Actifs</span> <span class="tc-q-n" data-n="active"></span></button>
+        <button class="tc-q-chip" data-status="done"><span data-i18n="plugin.transcoder.q_done">Terminés</span> <span class="tc-q-n" data-n="done"></span></button>
+        <button class="tc-q-chip" data-status="failed"><span data-i18n="plugin.transcoder.q_failed">En échec</span> <span class="tc-q-n" data-n="failed"></span></button>
+        <button class="tc-q-chip" data-status="cancelled"><span data-i18n="plugin.transcoder.q_cancelled">Annulés</span> <span class="tc-q-n" data-n="cancelled"></span></button>
+      </div>
+      <select class="tc-q-type">
+        <option value="" data-i18n="plugin.transcoder.q_all_modes">Tous les modes</option>
+        <option value="video" data-i18n="plugin.transcoder.m_video">Vidéo → Vidéo</option>
+        <option value="audio" data-i18n="plugin.transcoder.m_audio">Audio → Audio</option>
+        <option value="extract" data-i18n="plugin.transcoder.m_extract">Extraire audio</option>
+        <option value="slate" data-i18n="plugin.transcoder.m_slate">Audio → Vidéo</option>
+      </select>
+      <span class="tc-q-spacer"></span>
+      <label class="tc-q-conc" data-i18n-title="plugin.transcoder.conc_help" title="Nombre de conversions menées en même temps. Baisser la valeur n'interrompt aucun job lancé.">
+        <span data-i18n="plugin.transcoder.conc">Jobs simultanés</span>
+        <input class="tc-q-conc-input" type="number" min="1" max="8" step="1">
+      </label>
+      <span class="tc-q-cpu" data-i18n-title="plugin.transcoder.cpu_help" title="Cœurs que ce conteneur peut occuper (cœurs réservés, ou pool partagé du nœud) et part de chaque job. Se règle dans le volet Ressources du conteneur, page Containers."></span>
+      <button class="btn tc-q-purge" data-i18n-title="plugin.transcoder.purge_help" title="Retirer de la liste les jobs terminés et annulés (les fichiers produits restent)" data-i18n="plugin.transcoder.purge">Purger</button>
+    </div>
     <div class="tc-queue-empty" style="display:none" data-i18n="plugin.transcoder.no_job">Aucun job</div>
     <table class="tc-queue-table">
       <thead>
         <tr>
+          <th class="tc-col-n">#</th>
           <th data-i18n="plugin.transcoder.source">Source</th>
           <th data-i18n="plugin.transcoder.mode">Mode</th>
+          <th data-i18n="plugin.transcoder.priority">Priorité</th>
           <th data-i18n="plugin.transcoder.progress">Progression</th>
           <th data-i18n="plugin.transcoder.status">Statut</th>
           <th data-i18n="plugin.transcoder.duration">Durée</th>
@@ -240,6 +285,7 @@
       </thead>
       <tbody class="tc-queue-tbody"></tbody>
     </table>
+    <div class="tc-q-more" style="display:none"></div>
   </div>
 
   <!-- ── Onglet Watchfolders ───────────────────────────────────────────────── -->
@@ -254,7 +300,7 @@
         </label>
         <label class="tc-field tc-field-wide">
           <span class="tc-field-label" data-i18n="plugin.transcoder.in_folder">Dossier entrant</span>
-          <input class="tc-wf-indir" type="text" placeholder="Entrant/HD">
+          <input class="tc-wf-indir" type="text" placeholder="Entrant/HD  ·  /mnt/ext/…">
         </label>
         <label class="tc-field tc-field-wide">
           <span class="tc-field-label" data-i18n="plugin.transcoder.out_folder">Dossier sortant</span>
@@ -271,14 +317,23 @@
         </label>
         <label class="tc-field">
           <span class="tc-field-label" data-i18n="plugin.transcoder.codec_preset">Preset codec</span>
-          <select class="tc-wf-preset">
-            <option value="h264_standard">H.264 Standard</option>
-            <option value="h264_hq">H.264 HQ</option>
-            <option value="prores_hq">ProRes HQ</option>
-            <option value="dnxhd_hq">DNxHD HQ</option>
-            <option value="wav_pcm">WAV PCM</option>
-            <option value="aac_256">AAC 256k</option>
-          </select>
+          <select class="tc-wf-preset"></select>
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label" data-i18n="plugin.transcoder.cadence">Cadence</span>
+          <select class="tc-wf-cadence tc-cadence-list"></select>
+        </label>
+        <label class="tc-field">
+          <span class="tc-field-label" data-i18n="plugin.transcoder.priority">Priorité</span>
+          <select class="tc-wf-priority tc-prio-list"></select>
+        </label>
+        <label class="tc-field tc-field-check">
+          <input class="tc-wf-loudness" type="checkbox">
+          <span class="tc-field-label" data-i18n="plugin.transcoder.loudness">Normaliser EBU R128 (−23 LUFS)</span>
+        </label>
+        <label class="tc-field tc-field-wide">
+          <span class="tc-field-label" data-i18n="plugin.transcoder.wf_meta">Métadonnées des sorties (base des médias)</span>
+          <textarea class="tc-wf-meta" rows="3" data-i18n-ph="plugin.transcoder.wf_meta_ph" placeholder="title = Interview&#10;emission = JT 20h&#10;keywords = archives, sport"></textarea>
         </label>
         <label class="tc-field tc-field-check">
           <input class="tc-wf-delete" type="checkbox">

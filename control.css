@@ -114,6 +114,19 @@
 .tc-mode-btn:hover { background:var(--bg-hover); color:var(--text); }
 .tc-mode-btn.active { background:var(--bg-selected); color:var(--text-strong); }
 
+/* Racine du navigateur : médias du projet / dossiers réseau (/mnt/ext) */
+.tc-root-group {
+  display:inline-flex; margin-bottom:6px;
+  border:1px solid var(--border); border-radius:4px; overflow:hidden;
+}
+.tc-root-btn {
+  padding:4px 12px; background:transparent; border:none; border-right:1px solid var(--border);
+  color:var(--text-muted); font-size:0.78em; cursor:pointer;
+}
+.tc-root-btn:last-child { border-right:none; }
+.tc-root-btn:hover { background:var(--bg-hover); color:var(--text); }
+.tc-root-btn.active { background:var(--bg-selected); color:var(--text-strong); }
+
 /* ── File browser ───────────────────────────────────────────────────────── */
 .tc-browser-wrap {
   flex:1; min-width:0;
@@ -196,7 +209,7 @@
 }
 .tc-queue-table td {
   padding:7px 10px; border-bottom:1px solid var(--border);
-  vertical-align:middle;
+  vertical-align:top;
 }
 .tc-queue-table tr:last-child td { border-bottom:none; }
 .tc-queue-table tr:hover td { background:var(--bg-hover); }
@@ -221,11 +234,12 @@
 .tc-job-status[data-s="cancelled"] { background:var(--bg-hover); color:var(--text-muted); }
 
 .tc-job-error {
-  font-size:0.72em; color:var(--status-stopped-fg);
-  max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-  cursor:pointer; font-family:var(--font-mono);
+  font-size:0.95em; color:var(--status-stopped-fg);
+  font-family:var(--font-mono); overflow-wrap:anywhere;
 }
-.tc-job-actions { display:flex; gap:4px; }
+/* Les boutons vivent dans un DIV : une cellule de tableau en display:flex sort du modèle de
+   tableau (bordures décalées, boutons collés en haut — relevé sur capture 2026-10-11). */
+.tc-job-actions { display:flex; gap:4px; justify-content:flex-end; flex-wrap:wrap; }
 .tc-job-actions button {
   padding:2px 8px; font-size:0.78em; background:transparent;
   border:1px solid var(--border); border-radius:3px;
@@ -288,3 +302,80 @@
   padding:8px 14px 14px;
 }
 .tc-wf-add-info { font-size:0.82em; color:var(--text-muted); }
+
+/* ── Fiche technique de la source, détail d'un job ─────────────────────── */
+.tc-src-info {
+  margin-top:6px; padding:6px 10px; border:1px solid var(--border); border-radius:4px;
+  font-size:0.8em; display:flex; flex-direction:column; gap:2px;
+}
+.tc-src-row { display:flex; gap:10px; }
+.tc-src-k { color:var(--text-muted); min-width:72px; flex-shrink:0; }
+.tc-preset-hint { margin-top:6px; font-size:0.78em; color:var(--text-muted); }
+.tc-browser-msg { padding:8px 10px; font-size:0.8em; color:var(--text-muted); }
+.tc-muted { color:var(--text-muted); }
+.tc-err { color:var(--status-stopped-fg); }
+.tc-job-file { font-family:var(--font-mono); font-size:0.78em; max-width:360px; overflow-wrap:anywhere; }
+.tc-job-detail { margin-top:4px; font-family:inherit; color:var(--text-muted); font-size:0.95em; line-height:1.4; }
+.tc-note { color:var(--status-warning-fg, var(--text)); }
+
+/* ── File : barre d'outils ─────────────────────────────────────────────── */
+.tc-q-toolbar {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+  padding:8px 10px; border-bottom:1px solid var(--border);
+}
+.tc-q-search { min-width:200px; flex:0 1 260px; }
+.tc-q-chips { display:inline-flex; border:1px solid var(--border); border-radius:4px; overflow:hidden; }
+.tc-q-chip {
+  padding:4px 10px; background:transparent; border:none; border-right:1px solid var(--border);
+  color:var(--text-muted); font-size:0.78em; cursor:pointer; white-space:nowrap;
+}
+.tc-q-chip:last-child { border-right:none; }
+.tc-q-chip:hover { background:var(--bg-hover); color:var(--text); }
+.tc-q-chip.active { background:var(--bg-selected); color:var(--text-strong); }
+.tc-q-n { font-family:var(--font-mono); opacity:0.75; }
+.tc-q-spacer { flex:1; }
+.tc-q-conc { display:inline-flex; align-items:center; gap:6px; font-size:0.78em; color:var(--text-muted); }
+.tc-q-conc-input { width:56px; }
+.tc-q-cpu { font-size:0.78em; color:var(--text-muted); white-space:nowrap; }
+.tc-q-purge { font-size:0.78em; padding:4px 10px; }
+.tc-q-more { padding:6px 10px; font-size:0.78em; color:var(--text-muted); }
+
+/* ── File : lignes ─────────────────────────────────────────────────────── */
+.tc-job-row { cursor:pointer; }
+.tc-job-row.open td { background:var(--bg-selected); border-bottom-color:transparent; }
+.tc-col-n { width:1%; white-space:nowrap; font-family:var(--font-mono); color:var(--text-muted); }
+.tc-caret { display:inline-block; width:12px; opacity:0.7; }
+.tc-col-progress { min-width:140px; }
+.tc-progress-txt { margin-top:3px; font-size:0.85em; color:var(--text-muted); font-family:var(--font-mono); white-space:nowrap; }
+.tc-progress-fill[data-s="done"] { background:var(--status-running-fg); }
+.tc-progress-fill[data-s="failed"] { background:var(--status-stopped-fg); }
+.tc-mono { font-family:var(--font-mono); white-space:nowrap; }
+.tc-prio { font-size:0.85em; color:var(--text-muted); }
+.tc-prio[data-p="20"], .tc-prio-sel[data-p="20"] { color:var(--status-stopped-fg); font-weight:600; }
+.tc-prio[data-p="10"], .tc-prio-sel[data-p="10"] { color:var(--status-warning-fg, var(--text)); }
+.tc-ctl select.tc-prio-sel { padding:1px 4px; font-size:0.9em; }
+
+/* ── File : détail déplié ──────────────────────────────────────────────── */
+.tc-detail-row > td { background:var(--bg-selected); padding:0 10px 12px 34px; cursor:default; }
+.tc-queue-table tr.tc-detail-row:hover td { background:var(--bg-selected); }
+.tc-detail { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:10px 24px; }
+.tc-dsec { min-width:0; }
+.tc-dsec-hd {
+  font-size:0.72em; font-weight:600; letter-spacing:0.5px; text-transform:uppercase;
+  color:var(--text-muted); margin:6px 0 4px; cursor:default;
+}
+details.tc-dsec { grid-column:1 / -1; }
+details.tc-dsec > summary.tc-dsec-hd { cursor:pointer; }
+.tc-kv { display:grid; grid-template-columns:max-content 1fr; gap:2px 12px; }
+.tc-kv-k { color:var(--text-muted); }
+.tc-kv-v { overflow-wrap:anywhere; }
+.tc-notes { margin:6px 0 0; padding-left:0; list-style:none; color:var(--status-warning-fg, var(--text)); }
+.tc-pre {
+  margin:0; padding:6px 8px; max-height:220px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere;
+  font-family:var(--font-mono); font-size:0.9em; background:var(--bg-elev); border:1px solid var(--border); border-radius:4px;
+}
+.tc-mini { margin-top:4px; font-size:0.78em; padding:2px 8px; }
+.tc-field-inline { flex-direction:row; align-items:center; gap:6px; margin-right:auto; }
+
+.tc-field-wide { grid-column:1 / -1; }
+.tc-wf-meta { width:100%; font-family:var(--font-mono); font-size:0.85em; background:var(--bg-input); color:var(--text); border:1px solid var(--border-soft); border-radius:4px; padding:6px 8px; }
