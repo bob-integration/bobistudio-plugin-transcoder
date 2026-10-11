@@ -28,6 +28,7 @@
   "plugin.transcoder.d_created": "Created",
   "plugin.transcoder.d_encode": "Encoding",
   "plugin.transcoder.d_error": "Error",
+  "plugin.transcoder.d_farm": "transcoding farm (job #{n})",
   "plugin.transcoder.d_files": "Files",
   "plugin.transcoder.d_finished": "Finished",
   "plugin.transcoder.d_frame": "Frame",

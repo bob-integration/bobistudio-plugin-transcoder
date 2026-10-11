@@ -610,7 +610,8 @@ window.MXLPlugins["transcoder"] = {
         [T('plugin.transcoder.loudness', 'Normaliser EBU R128 (−23 LUFS)'), p.loudness ? '✓' : ''],
         [T('plugin.transcoder.range', 'Plage'), p.in_point || p.out_point ? (p.in_point || '0') + ' → ' + (p.out_point || 'fin') : ''],
         [T('plugin.transcoder.priority', 'Priorité'), PRIO_LABEL[j.priority || 0]],
-        [T('plugin.transcoder.d_origin', 'Origine'), p._wf_delete_input !== undefined ? T('plugin.transcoder.d_wf', 'watchfolder') : ''],
+        [T('plugin.transcoder.d_origin', 'Origine'), p._farm_job ? T('plugin.transcoder.d_farm', 'ferme de transcodage (job n° {n})').replace('{n}', p._farm_job)
+          : p._wf_delete_input !== undefined ? T('plugin.transcoder.d_wf', 'watchfolder') : ''],
       ])));
 
       const plan = [];

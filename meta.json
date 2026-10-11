@@ -1,7 +1,18 @@
 {
-  "version": "0.9.1",
+  "version": "0.9.2",
   "date": "2026-10-11",
   "changes": {
+    "Ferme de transcodage (0.9.2)": [
+      "★ Le transcoder peut travailler pour la FERME de l'orchestrateur (Médias → Ferme de transcodage) : une file commune, des transcoders inscrits sur plusieurs nœuds. L'orchestrateur lui confie un job quand il a une place libre ; sa propre file, ses watchfolders et ses réglages ne changent pas.",
+      "★ Source DISTANTE : ffmpeg lit en HTTP (avec Range) un fichier servi par le transcoder du nœud qui le détient — aucune copie. Sinon l'hôte de ce nœud l'envoie (PUT), et la sortie revient sur le nœud de la source (tirée par son transcoder, ou par l'hôte). Copies de travail sous `.farm/` (caché, ignoré par la base des médias), effacées ensuite.",
+      "Routes `/farm/*` réservées à l'orchestrateur : en-tête X-MXL-Agent-Token = MXL_AGENT_TOKEN du conteneur. Sans jeton injecté, la ferme est REFUSÉE (ces routes donnent accès au contenu des fichiers) — `/state.farm_capable` le dit. Un fichier servi l'est par une URL de capacité (128 bits), à durée limitée ; un dépôt ne s'écrit qu'une fois, jamais par-dessus un fichier existant.",
+      "Sidecar d'une sortie de la ferme : la source distante n'étant pas sur ce disque, son identité (chemin, empreinte, taille, date, média de la base) est relevée sur son nœud et transmise ; la filiation `derived_from` est conservée, et le sidecar revient avec la sortie, sous son nom final.",
+      "Débit des transferts plafonné par l'orchestrateur (réglage `media_copy_rate_mbps` de la base des médias, défaut 60 Mo/s) : fichier servi, sortie tirée. Ces transferts empruntent le réseau qui porte aussi le pilotage des nœuds.",
+      "Ferme pilotable par les macros (service « Ferme de transcodage ») : lancer un job (n° rangé dans une variable), annuler, relancer, priorité, purge, inscription (système) ; états en condition : jobs en attente / en cours / en échec / terminés, dernier job (n°, statut, sortie), transcoders prêts.",
+      "Un job de la ferme se relance depuis la ferme (relancé ici, il tournerait sans elle).",
+      "Vérifié le 2026-10-11 sur deux transcoders locaux (ffmpeg 7.1) : lecture à distance, copie par l'hôte, rapatriement sans écrasement, filiation conservée. PAS encore sur deux nœuds réels.",
+      "REDÉPLOIEMENT du conteneur requis."
+    ],
     "Origine d'un dépôt et empreinte de l'entrée dans le sidecar de sortie (0.9.1)": [
       "Une sortie d'un dossier de dépôt dit d'où elle arrive : nom du dossier, dossiers d'entrée et de sortie, fichier déposé (nom, taille, date) et moment où il a été repéré.",
       "Empreinte du fichier d'entrée (même méthode que la base des médias) : quand l'entrée est arrivée sans sidecar, la base retrouve sa source par le contenu si elle y est déjà."

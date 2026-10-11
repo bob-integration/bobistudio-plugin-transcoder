@@ -11,7 +11,7 @@
 # str.format() TEMPLATE: ONLY placeholders are {{config}}, {{hostname}}, {{plugin_version}}.
 # Every other literal brace MUST be doubled {{{{ }}}}.
 # ─────────────────────────────────────────────────────────────────────────────
-import os, re, glob, json, time, hashlib, sqlite3, threading, subprocess, datetime
+import os, re, glob, hmac, json, time, hashlib, sqlite3, threading, subprocess, datetime
 from fractions import Fraction
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
@@ -1015,9 +1015,11 @@ def _process(job):
         params = json.loads(job["params"] or "{{}}")
     except Exception:
         params = {{}}
-    inp = _safe(job["input"], allow_ext=True)
+    # Source DISTANTE (ferme) : lue par ffmpeg en HTTP sur le transcoder du nœud qui la détient.
+    remote = _is_farm_url(job["input"])
+    inp = job["input"] if remote else _safe(job["input"], allow_ext=True)
     out = _safe(job["output"])
-    if not os.path.isfile(inp):
+    if not remote and not os.path.isfile(inp):
         raise PlanError("source introuvable : %s" % job["input"])
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if os.path.realpath(out) == os.path.realpath(inp):
@@ -1174,12 +1176,16 @@ def _write_output_sidecar(job, params, inp, out, info):
         _src_fp = _fingerprint(inp)
     except OSError:
         _src_st, _src_fp = None, ""
+    # Source DISTANTE (ferme) : elle n'est pas sur ce disque — l'orchestrateur a relevé son
+    # identité sur le nœud qui la détient (chemin, empreinte, taille, date).
+    _fs = params.get("_farm_src") or {{}}
     proc = {{
         "job_id": job["id"], "operation": job["type"], "preset": preset,
         "params": {{k: v for k, v in params.items() if not k.startswith("_") and k != "meta"}},
-        "source": {{"path": job["input"], "asset_id": _source_media_id(inp, params), "fingerprint": _src_fp,
-                    "size": _src_st.st_size if _src_st else None,
-                    "mtime": datetime.datetime.fromtimestamp(_src_st.st_mtime).isoformat(timespec="seconds") if _src_st else None,
+        "source": {{"path": _fs.get("path") or job["input"], "asset_id": _source_media_id(inp, params),
+                    "fingerprint": _src_fp or _fs.get("fingerprint") or "",
+                    "size": _src_st.st_size if _src_st else _fs.get("size"),
+                    "mtime": datetime.datetime.fromtimestamp(_src_st.st_mtime).isoformat(timespec="seconds") if _src_st else _fs.get("mtime"),
                     **(info.get("source") or {{}})}},
         "plan": {{"video": info.get("video"), "audio": info.get("audio")}},
         "notes": info.get("notes") or [], "loudness": info.get("loudness"),
@@ -1187,6 +1193,7 @@ def _write_output_sidecar(job, params, inp, out, info):
         "cmd": " ".join(str(x) for x in (info.get("cmd") or [])),
         "ffmpeg": _ffmpeg_ver(), "transcoder": {{"hostname": HOSTNAME, "version": PLUGIN_VERSION}},
         "submitted_by": origin.get("user") or "", "watchfolder": params.get("_wf"),
+        "farm": {{"job": params["_farm_job"], "node": _fs.get("node")}} if params.get("_farm_job") else None,
         "created_at": row.get("created_at"), "started_at": row.get("started_at"), "completed_at": _now(),
         "meta": meta,
     }}
@@ -1497,9 +1504,11 @@ _SUBMIT_KEYS = ("priority", "preset", "audio_preset", "cadence", "fps", "width",
                 "text", "bg_color", "fg_color", "font_size")
 
 
-def _submit(body):
+def _submit(body, trusted=False):
     """Crée un job. Accepte la forme de l'UI ({{type, input, params:{{…}}}}) ET la forme PLATE des
-    macros (les paramètres d'action arrivent au premier niveau du corps). → (code, réponse)."""
+    macros (les paramètres d'action arrivent au premier niveau du corps). → (code, réponse).
+    `trusted` (orchestrateur authentifié) : seul à pouvoir poser une source DISTANTE (URL de
+    ferme) et les champs `_farm_*`."""
     job_type = (body.get("type") or body.get("operation") or "").strip()
     inp = (body.get("input") or "").strip()
     out = (body.get("output") or "").strip()
@@ -1509,6 +1518,12 @@ def _submit(body):
             params[k] = body[k]
     if job_type not in JOB_TYPES:
         return 400, {{"ok": False, "error": "type invalide (%s)" % ", ".join(JOB_TYPES)}}
+    if not trusted:
+        for k in [k for k in params if k.startswith("_farm")]:
+            params.pop(k)
+    remote = _is_farm_url(inp)
+    if remote and not trusted:
+        return 403, {{"ok": False, "error": "source distante réservée à la ferme"}}
     # L'action de macro n'a qu'UN champ « preset » (liste commune) : un preset audio y est
     # rangé sous ce nom pour une opération audio.
     if job_type in ("audio", "extract") and params.get("preset") in AUDIO_PRESETS and not params.get("audio_preset"):
@@ -1516,12 +1531,12 @@ def _submit(body):
     if not inp:
         return 400, {{"ok": False, "error": "input manquant"}}
     try:
-        full = _safe(inp, allow_ext=True)
+        full = inp if remote else _safe(inp, allow_ext=True)
         if out:
             _safe(out)
     except ValueError:
         return 403, {{"ok": False, "error": "chemin invalide"}}
-    if not os.path.isfile(full):
+    if not remote and not os.path.isfile(full):
         return 404, {{"ok": False, "error": "source introuvable : %s" % inp}}
     # Erreurs de paramètres refusées À LA SOUMISSION (preset inconnu, cadence illisible,
     # points incohérents) plutôt qu'en file d'attente.
@@ -1535,12 +1550,290 @@ def _submit(body):
     except PlanError as e:
         return 400, {{"ok": False, "error": str(e)}}
     if not out:
-        base, _ = os.path.splitext(os.path.basename(inp))
+        base, _ = os.path.splitext(os.path.basename(params.get("_farm_src_name") or inp))
         out = os.path.join(params.get("output_dir") or "", base + "_tc" + _output_ext(job_type, params))
     job_id = _db_exec("INSERT INTO jobs(type,input,output,params,priority,created_at) VALUES(?,?,?,?,?,?)",
                       (job_type, inp, out, json.dumps(params), prio, _now()))
     log("job #%d soumis : %s %s" % (job_id, job_type, inp))
     return 200, {{"ok": True, "id": job_id, "output": out}}
+
+
+# ─── Ferme de transcodage ─────────────────────────────────────────────────────
+# La FILE de la ferme vit dans l'orchestrateur (app/transcode_farm.py) : il pousse un job ici
+# quand ce conteneur a une place libre. Ce qui suit ne sert qu'à DÉPLACER les fichiers entre
+# nœuds, les volumes /mnt/media étant locaux à chaque nœud :
+#   - servir un fichier local à un transcoder d'un autre nœud, qui le LIT à distance (ffmpeg
+#     lit en HTTP avec Range : aucune copie) — /farm/share + GET /farm/file/<jeton> ;
+#   - recevoir une source copiée par l'hôte d'un autre nœud (curl -T) — /farm/receive + PUT ;
+#   - rapatrier une sortie produite ailleurs — /farm/fetch ;
+#   - effacer les copies de travail, sous .farm/ seulement — /farm/remove.
+# Gestion réservée à l'orchestrateur : en-tête X-MXL-Agent-Token = MXL_AGENT_TOKEN du conteneur.
+# Sans jeton (conteneur d'avant l'injection), la ferme est REFUSÉE plutôt qu'ouverte : ces
+# routes donnent accès au CONTENU des fichiers. Le jeton d'un fichier servi, lui, est une URL de
+# capacité (128 bits) : ffmpeg ne sait pas joindre un en-tête à chaque requête Range.
+FARM_DIR = ".farm"
+_FARM_TOKEN_RE = re.compile(r"^[0-9a-f]{{32}}$")
+_FARM_URL_RE = re.compile(r"^http://[0-9]{{1,3}}(?:\.[0-9]{{1,3}}){{3}}:[0-9]{{2,5}}/farm/file/[0-9a-f]{{32}}$")
+_farm_lock = threading.Lock()
+_farm_shares = {{}}     # jeton → {{path (absolu), expires}}
+_farm_uploads = {{}}    # jeton → {{dest, expires, state, path, size, error}}
+_farm_fetches = {{}}    # jeton → {{url, dest, state, path, size, error}}
+FARM_TTL_MAX = 7 * 24 * 3600
+
+
+def _farm_authorized(headers):
+    tok = os.environ.get("MXL_AGENT_TOKEN") or ""
+    return bool(tok) and hmac.compare_digest(headers.get("X-MXL-Agent-Token") or "", tok)
+
+
+def _farm_rate(body):
+    """Plafond de débit (octets/s) d'un transfert, fixé par l'orchestrateur (réglage
+    `media_copy_rate_mbps`, comme les copies de la base des médias) : ces transferts passent par le
+    réseau qui porte aussi le pilotage. None = sans plafond."""
+    try:
+        r = int(body.get("rate") or 0)
+        return r if r > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _throttle(sent, t0, rate):
+    if rate:
+        ahead = sent / float(rate) - (time.time() - t0)
+        if ahead > 0:
+            time.sleep(min(ahead, 1.0))
+
+
+def _farm_ttl(body):
+    try:
+        return max(60, min(FARM_TTL_MAX, int(body.get("ttl_s") or 24 * 3600)))
+    except (TypeError, ValueError):
+        return 24 * 3600
+
+
+def _farm_token(body):
+    tok = str(body.get("token") or "")
+    if not _FARM_TOKEN_RE.match(tok):
+        raise PlanError("jeton invalide")
+    return tok
+
+
+def _farm_purge_expired():
+    now = time.time()
+    with _farm_lock:
+        for reg in (_farm_shares, _farm_uploads):
+            for k in [k for k, v in reg.items() if v["expires"] < now]:
+                reg.pop(k, None)
+
+
+def _farm_safe_dest(rel):
+    """Destination d'une copie : sous MEDIA_ROOT, jamais un chemin réseau."""
+    if not rel or _is_ext(rel):
+        raise PlanError("destination invalide")
+    return _safe(rel)
+
+
+def _is_farm_url(s):
+    return bool(_FARM_URL_RE.match(s or ""))
+
+
+def _farm_remove(rel):
+    """Efface une copie de travail. Seulement sous .farm/ : une sortie livrée ou une source de
+    l'exploitant ne s'effacent pas par ce chemin."""
+    target = _safe(rel)
+    root = os.path.realpath(os.path.join(MEDIA_ROOT, FARM_DIR))
+    if not target.startswith(root + os.sep):
+        raise PlanError("seules les copies de travail (.farm/) s'effacent ainsi")
+    if os.path.isfile(target):
+        os.remove(target)
+    # Dossiers de travail vidés : remonter jusqu'à .farm/ exclu.
+    d = os.path.dirname(target)
+    while d.startswith(root + os.sep):
+        try:
+            os.rmdir(d)
+        except OSError:
+            break
+        d = os.path.dirname(d)
+    return True
+
+
+def _farm_receive_body(rfile, length, dest_abs):
+    """Écrit `length` octets dans un fichier caché, renommé au succès (jamais d'écrasement)."""
+    os.makedirs(os.path.dirname(dest_abs), exist_ok=True)
+    final = _reserve_output(dest_abs, False)
+    tmp = os.path.join(os.path.dirname(final), "." + os.path.basename(final) + ".part")
+    got = 0
+    try:
+        with open(tmp, "wb") as f:
+            while got < length:
+                chunk = rfile.read(min(1 << 20, length - got))
+                if not chunk:
+                    break
+                f.write(chunk)
+                got += len(chunk)
+        if got != length:
+            raise OSError("transfert interrompu (%d / %d octets)" % (got, length))
+        os.replace(tmp, final)
+        return final, got
+    except Exception:
+        _rm(tmp)
+        raise
+    finally:
+        _release_output(final)
+
+
+def _farm_fetch_worker(token):
+    import urllib.request
+    with _farm_lock:
+        f = _farm_fetches[token]
+    final = tmp = None
+    try:
+        dest = _farm_safe_dest(f["dest"])
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        final = _reserve_output(dest, False)
+        tmp = os.path.join(os.path.dirname(final), "." + os.path.basename(final) + ".part")
+        got, t0 = 0, time.time()
+        with urllib.request.urlopen(f["url"], timeout=60) as r, open(tmp, "wb") as out:
+            want = int(r.headers.get("Content-Length") or -1)
+            while True:
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                out.write(chunk)
+                got += len(chunk)
+                f["size"] = got
+                _throttle(got, t0, f.get("rate"))
+        if want >= 0 and got != want:
+            raise OSError("transfert interrompu (%d / %d octets)" % (got, want))
+        os.replace(tmp, final)
+        # Le sidecar suit son média, sous le nom FINAL (une sortie renommée « _1 » garde le sien).
+        f["sidecar"] = False
+        if f.get("sidecar_url"):
+            try:
+                with urllib.request.urlopen(f["sidecar_url"], timeout=60) as r:
+                    data = r.read(8 << 20)
+                with open(final + ".xml.tmp", "wb") as out:
+                    out.write(data)
+                os.replace(final + ".xml.tmp", final + ".xml")
+                f["sidecar"] = True
+            except Exception as e:
+                _rm(final + ".xml.tmp")
+                log("ferme : sidecar non rapatrié (%s) : %s" % (_rel_media(final), e), "warning")
+        f.update(state="done", path=_rel_media(final), size=got)
+        log("ferme : sortie rapatriée → %s (%d octets)" % (_rel_media(final), got))
+    except Exception as e:
+        if tmp:
+            _rm(tmp)
+        f.update(state="failed", error="%s: %s" % (type(e).__name__, e))
+        log("ferme : rapatriement échoué (%s) : %s" % (f["dest"], e), "error")
+    finally:
+        if final:
+            _release_output(final)
+
+
+def _farm_serve(handler, token, head=False):
+    """GET/HEAD /farm/file/<jeton> : le fichier partagé, avec Range (ffmpeg y saute, un MOV
+    dont l'index est en fin de fichier l'exige)."""
+    _farm_purge_expired()
+    with _farm_lock:
+        sh = _farm_shares.get(token)
+    if not sh or not os.path.isfile(sh["path"]):
+        handler._reply(404, {{"error": "jeton inconnu ou expiré"}}); return
+    size = os.path.getsize(sh["path"])
+    start, end = 0, size - 1
+    rng = handler.headers.get("Range") or ""
+    m = re.match(r"^bytes=(\d*)-(\d*)$", rng.strip())
+    partial = bool(m and (m.group(1) or m.group(2)))
+    if partial:
+        if m.group(1):
+            start = int(m.group(1))
+            if m.group(2):
+                end = min(int(m.group(2)), size - 1)
+        else:
+            start = max(0, size - int(m.group(2)))
+        if start >= size or start > end:
+            handler.send_response(416)
+            handler.send_header("Content-Range", "bytes */%d" % size)
+            handler.end_headers(); return
+    length = end - start + 1 if size else 0
+    handler.send_response(206 if partial else 200)
+    handler.send_header("Accept-Ranges", "bytes")
+    handler.send_header("Content-Type", "application/octet-stream")
+    handler.send_header("Content-Length", str(length))
+    if partial:
+        handler.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+    handler.end_headers()
+    if head or not length:
+        return
+    try:
+        with open(sh["path"], "rb") as f:
+            f.seek(start)
+            left, sent, t0 = length, 0, time.time()
+            while left > 0:
+                chunk = f.read(min(1 << 20, left))
+                if not chunk:
+                    break
+                handler.wfile.write(chunk)
+                left -= len(chunk)
+                sent += len(chunk)
+                _throttle(sent, t0, sh.get("rate"))
+    except (BrokenPipeError, ConnectionResetError):
+        pass    # le lecteur a fermé (ffmpeg saute ailleurs) : normal
+
+
+def _farm_post(path, body):
+    """Routes de gestion de la ferme (déjà authentifiées). → (code, réponse)."""
+    _farm_purge_expired()
+    if path == "/farm/share":
+        tok = _farm_token(body)
+        full = _safe(body.get("path") or "", allow_ext=True)
+        if not os.path.isfile(full):
+            return 404, {{"error": "fichier introuvable"}}
+        with _farm_lock:
+            _farm_shares[tok] = {{"path": full, "expires": time.time() + _farm_ttl(body),
+                                 "rate": _farm_rate(body)}}
+        return 200, {{"ok": True, "size": os.path.getsize(full)}}
+    if path == "/farm/unshare":
+        with _farm_lock:
+            _farm_shares.pop(_farm_token(body), None)
+        return 200, {{"ok": True}}
+    if path == "/farm/receive":
+        tok = _farm_token(body)
+        _farm_safe_dest(body.get("dest") or "")
+        with _farm_lock:
+            _farm_uploads[tok] = {{"dest": body["dest"], "expires": time.time() + _farm_ttl(body),
+                                   "state": "waiting", "path": None, "size": 0, "error": None}}
+        return 200, {{"ok": True}}
+    if path == "/farm/fetch":
+        tok = _farm_token(body)
+        url = str(body.get("url") or "")
+        side = str(body.get("sidecar_url") or "")
+        if not _is_farm_url(url) or (side and not _is_farm_url(side)):
+            return 400, {{"error": "url de ferme invalide"}}
+        _farm_safe_dest(body.get("dest") or "")
+        with _farm_lock:
+            if tok in _farm_fetches and _farm_fetches[tok]["state"] == "running":
+                return 200, {{"ok": True, "state": "running"}}
+            _farm_fetches[tok] = {{"url": url, "sidecar_url": side or None, "dest": body["dest"],
+                                   "rate": _farm_rate(body),
+                                   "state": "running", "path": None, "size": 0, "error": None}}
+        threading.Thread(target=_farm_fetch_worker, args=(tok,), daemon=True).start()
+        return 200, {{"ok": True, "state": "running"}}
+    if path == "/farm/remove":
+        _farm_remove(body.get("path") or "")
+        return 200, {{"ok": True}}
+    return 404, {{"error": "not found"}}
+
+
+def _farm_get(path, qs):
+    tok = (qs.get("token") or [""])[0]
+    reg = _farm_uploads if path == "/farm/receive" else _farm_fetches
+    with _farm_lock:
+        st = dict(reg.get(tok) or {{}})
+    if not st:
+        return 404, {{"error": "jeton inconnu"}}
+    st.pop("expires", None)
+    return 200, st
 
 
 class ControlHandler(BaseHTTPRequestHandler):
@@ -1563,8 +1856,17 @@ class ControlHandler(BaseHTTPRequestHandler):
         path   = parsed.path
         qs     = parse_qs(parsed.query)
 
+        if path.startswith("/farm/file/"):
+            _farm_serve(self, path[len("/farm/file/"):]); return
+        if path.startswith("/farm/"):
+            if not _farm_authorized(self.headers):
+                self._reply(403, {{"error": "ferme : jeton d'orchestrateur requis"}}); return
+            code, resp = _farm_get(path, qs)
+            self._reply(code, resp); return
+
         if path == "/state":
             st = {{"plugin_version": PLUGIN_VERSION, "media_root": MEDIA_ROOT,
+                  "farm_capable": bool(os.environ.get("MXL_AGENT_TOKEN")),
                   "ext_available": os.path.isdir(EXT_ROOT),
                   "log_level": LOG_LEVEL}}   # lisible en condition de macro
             st.update(_counts())
@@ -1647,12 +1949,56 @@ class ControlHandler(BaseHTTPRequestHandler):
         else:
             self._reply(404, {{"error": "not found"}})
 
+    def do_HEAD(self):
+        if self.path.startswith("/farm/file/"):
+            _farm_serve(self, self.path[len("/farm/file/"):], head=True)
+        else:
+            self.send_response(404); self.end_headers()
+
+    def do_PUT(self):
+        """PUT /farm/upload/<jeton> : source copiée par l'hôte d'un autre nœud (curl -T)."""
+        tok = self.path[len("/farm/upload/"):] if self.path.startswith("/farm/upload/") else ""
+        _farm_purge_expired()
+        with _farm_lock:
+            up = _farm_uploads.get(tok)
+            if up and up["state"] == "waiting":
+                up["state"] = "receiving"
+            else:
+                up = None
+        if not up:
+            self._reply(404, {{"error": "jeton inconnu, expiré ou déjà utilisé"}}); return
+        try:
+            length = int(self.headers.get("Content-Length") or -1)
+        except ValueError:
+            length = -1
+        if length < 0:
+            up["state"] = "waiting"
+            self._reply(411, {{"error": "Content-Length requis"}}); return
+        try:
+            final, got = _farm_receive_body(self.rfile, length, _farm_safe_dest(up["dest"]))
+            up.update(state="done", path=_rel_media(final), size=got)
+            log("ferme : source reçue → %s (%d octets)" % (up["path"], got))
+            self._reply(200, {{"ok": True, "path": up["path"], "size": got}})
+        except Exception as e:
+            up.update(state="failed", error="%s: %s" % (type(e).__name__, e))
+            log("ferme : réception échouée (%s) : %s" % (up["dest"], e), "error")
+            self._reply(500, {{"error": up["error"]}})
+
     def do_POST(self):
         body = self._read()
         path = self.path
 
+        if path.startswith("/farm/"):
+            if not _farm_authorized(self.headers):
+                self._reply(403, {{"error": "ferme : jeton d'orchestrateur requis"}}); return
+            try:
+                code, resp = _farm_post(path, body)
+            except (PlanError, ValueError) as e:
+                code, resp = 400, {{"error": str(e)}}
+            self._reply(code, resp); return
+
         if path == "/submit":
-            code, resp = _submit(body)
+            code, resp = _submit(body, trusted=_farm_authorized(self.headers))
             self._reply(code, resp)
 
         elif path == "/cancel":
@@ -1697,11 +2043,15 @@ class ControlHandler(BaseHTTPRequestHandler):
                 job_id = int(body.get("id"))
             except (TypeError, ValueError):
                 self._reply(400, {{"ok": False, "error": "id invalide"}}); return
-            rows = _db_rows("SELECT status FROM jobs WHERE id=?", (job_id,))
+            rows = _db_rows("SELECT status, params FROM jobs WHERE id=?", (job_id,))
             if not rows:
                 self._reply(404, {{"ok": False, "error": "job introuvable"}}); return
             if rows[0]["status"] not in _FINISHED:
                 self._reply(409, {{"ok": False, "error": "job encore actif"}}); return
+            # Un job de la FERME se relance depuis la ferme : relancé ici, il tournerait sans
+            # elle (source distante expirée, sortie jamais rapatriée).
+            if '"_farm_job"' in (rows[0]["params"] or ""):
+                self._reply(409, {{"ok": False, "error": "job de la ferme : le relancer depuis la ferme"}}); return
             _cancelled.discard(job_id)
             _db_exec("UPDATE jobs SET status='pending', progress=0, error=NULL, info=NULL, started_at=NULL, "
                      "completed_at=NULL WHERE id=?", (job_id,))

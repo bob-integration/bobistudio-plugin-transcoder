@@ -115,6 +115,38 @@ jobs terminés et annulés ; les fichiers produits restent.
 fichier caché renommé à la fin : un fichier visible est complet, un échec ou une annulation ne
 laisse rien.
 
+## Ferme de transcodage
+
+Médias → **Ferme de transcodage** : une file commune à plusieurs transcoders, sur plusieurs nœuds.
+Un transcoder y participe s'il est **inscrit** (case de la liste des transcoders) ; il ne prend que
+les jobs de son projet, et seulement quand il a une place (jobs simultanés − en cours − en attente
+dans sa propre file). Sa file, ses watchfolders et ses réglages restent les siens.
+
+Où le job tourne dépend de la source :
+
+| Source | Transcoder choisi | Lecture | Sortie |
+|--------|-------------------|---------|--------|
+| Dossier réseau | tout inscrit dont le nœud monte ce partage | sur place | sur le nœud du transcoder |
+| Volume d'un nœud | de préférence un inscrit de ce nœud | sur place | sur ce nœud |
+| Volume d'un autre nœud, où tourne un transcoder du projet | un inscrit ailleurs | **à distance, sans copie** (HTTP) | rapatriée sur le nœud de la source |
+| Volume d'un autre nœud, sans transcoder | un inscrit ailleurs | **copiée** par l'hôte du nœud source | rapatriée sur le nœud de la source |
+
+Le détail d'un job de la ferme dit quel transcoder l'a fait et comment il a lu la source. Une
+sortie rapatriée garde son sidecar (filiation vers la source dans la base des médias). Un job
+dont le transcoder devient injoignable repart en file (trois fois au plus) ; un job refusé
+(preset impossible, source absente) échoue tout de suite, avec le message du transcoder.
+
+La ferme exige un conteneur redéployé avec un jeton d'orchestrateur : la liste l'indique
+(« à redéployer ») sinon.
+
+**Macros** : la ferme apparaît comme un service, « Ferme de transcodage ». Actions : *Lancer un
+job* (source, fichier, opération, preset, cadence, audio, loudness, priorité, dossier de sortie ;
+le n° du job est rangé dans une variable, `farm_job` par défaut), *Annuler*, *Relancer*, *Changer
+la priorité* d'un job (n° par défaut : `{{farm_job}}`), *Purger*, et — macros système seulement —
+*Inscrire / retirer un transcoder*. États lisibles en condition ou en déclencheur, bornés au projet :
+jobs en attente, en cours, en échec, terminés, dernier job (n°, statut, sortie), transcoders prêts.
+Exemple : lancer, puis *attendre* « Ferme · Dernier job : statut = done ».
+
 ## Watchfolders
 
 Surveille un dossier entrant (sous `/mnt/media`, ou `/mnt/ext/…`) toutes les 10 secondes. Crée
