@@ -1143,6 +1143,22 @@ def _source_media_id(inp, params):
         return ""
 
 
+def _fingerprint(path):
+    """Empreinte du contenu, MÊME méthode que la base des médias (script_templates/media_scan.py) :
+    blake2b-128 de (taille, 4 premiers Mo, 4 derniers Mo). Elle permet à la base de retrouver la
+    source d'une sortie quand l'entrée est arrivée sans sidecar (dossier de dépôt)."""
+    chunk = 4 << 20
+    size = os.path.getsize(path)
+    h = hashlib.blake2b(digest_size=16)
+    h.update(str(size).encode())
+    with open(path, "rb") as f:
+        h.update(f.read(chunk))
+        if size > chunk:
+            f.seek(max(chunk, size - chunk))
+            h.update(f.read(chunk))
+    return h.hexdigest()
+
+
 def _write_output_sidecar(job, params, inp, out, info):
     import uuid as _uuid
     import xml.sax.saxutils as _sx
@@ -1153,10 +1169,18 @@ def _write_output_sidecar(job, params, inp, out, info):
     meta.update(_parse_meta(params.get("meta") or {{}}))
     origin = params.get("_origin") or {{}}
     preset = params.get("preset") or params.get("audio_preset") or ""
+    try:
+        _src_st = os.stat(inp)
+        _src_fp = _fingerprint(inp)
+    except OSError:
+        _src_st, _src_fp = None, ""
     proc = {{
         "job_id": job["id"], "operation": job["type"], "preset": preset,
         "params": {{k: v for k, v in params.items() if not k.startswith("_") and k != "meta"}},
-        "source": {{"path": job["input"], "asset_id": _source_media_id(inp, params), **(info.get("source") or {{}})}},
+        "source": {{"path": job["input"], "asset_id": _source_media_id(inp, params), "fingerprint": _src_fp,
+                    "size": _src_st.st_size if _src_st else None,
+                    "mtime": datetime.datetime.fromtimestamp(_src_st.st_mtime).isoformat(timespec="seconds") if _src_st else None,
+                    **(info.get("source") or {{}})}},
         "plan": {{"video": info.get("video"), "audio": info.get("audio")}},
         "notes": info.get("notes") or [], "loudness": info.get("loudness"),
         "threads": info.get("threads"), "result": info.get("result"),
@@ -1288,7 +1312,12 @@ def _wf_scan_one(wf, prev_sizes):
         out_rel = os.path.join(out_dir, base + _output_ext(op, params))
         in_rel = fp if _is_ext(wf["input_dir"]) else os.path.join(wf["input_dir"], fn)
         p = dict(params)
-        p["_wf"] = {{"id": wf_id, "name": wf["name"] or wf["input_dir"]}}
+        # D'où arrive le fichier : le dossier de dépôt (nom, dossiers d'entrée et de sortie) et le
+        # fichier tel qu'il a été déposé — même sans filiation, une sortie dit d'où elle vient.
+        p["_wf"] = {{"id": wf_id, "name": wf["name"] or wf["input_dir"], "input_dir": wf["input_dir"],
+                    "output_dir": wf["output_dir"], "file": fn, "size": st.st_size,
+                    "mtime": datetime.datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds"),
+                    "detected_at": _now()}}
         if delete_inp:
             p["_wf_delete_input"] = True
         try:

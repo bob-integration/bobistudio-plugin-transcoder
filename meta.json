@@ -1,7 +1,11 @@
 {
-  "version": "0.9.0",
+  "version": "0.9.1",
   "date": "2026-10-11",
   "changes": {
+    "Origine d'un dépôt et empreinte de l'entrée dans le sidecar de sortie (0.9.1)": [
+      "Une sortie d'un dossier de dépôt dit d'où elle arrive : nom du dossier, dossiers d'entrée et de sortie, fichier déposé (nom, taille, date) et moment où il a été repéré.",
+      "Empreinte du fichier d'entrée (même méthode que la base des médias) : quand l'entrée est arrivée sans sidecar, la base retrouve sa source par le contenu si elle y est déjà."
+    ],
     "★ Chaque sortie dans la base des médias, avec tout ce que le travail sait (0.9.0)": [
       "★ Chaque sortie réussie reçoit un sidecar `<sortie>.xml` (schéma <media> du recorder) : identité, `origin=\"transcoder\"`, `derived_from` = le média SOURCE (lu dans le sidecar de l'entrée ou transmis par la base des médias), et un bloc <transcode> (JSON) : opération, préréglage, paramètres, source (chemin, fiche technique), plan vidéo / audio réellement appliqué, écarts et remarques, loudness (mesurée, crête, gain, cible), fils, durée d'encodage et facteur temps réel, commande ffmpeg, versions de ffmpeg et du transcodeur, demandeur, dossier de dépôt, horodatages. La base des médias importe la sortie d'elle-même, la relie à sa source (« proxy » ou version transcodée) et lui fait hériter des métadonnées de la source.",
       "★ Réglage « Métadonnées des sorties » (⚙) : « clé = valeur » par ligne, posées sur TOUTES les sorties (title, description, keywords ou un champ personnalisé de la base). Chaque dossier de dépôt peut en ajouter (champ du formulaire). Les sorties sont rattachées au projet du transcodeur.",
