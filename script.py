@@ -11,7 +11,7 @@
 # str.format() TEMPLATE: ONLY placeholders are {{config}}, {{hostname}}, {{plugin_version}}.
 # Every other literal brace MUST be doubled {{{{ }}}}.
 # ─────────────────────────────────────────────────────────────────────────────
-import os, re, glob, hmac, json, time, hashlib, sqlite3, threading, subprocess, datetime
+import os, re, glob, hmac, json, time, shutil, hashlib, sqlite3, tempfile, threading, subprocess, datetime
 from fractions import Fraction
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
@@ -1122,8 +1122,12 @@ def _storyboard(job_id, src, params, threads=2):
     h = max(2, int(round(w * float(v["height"]) / float(v["width"]) / 2.0)) * 2)
     rel = "%s/job%d.jpg" % (SB_DIR, job_id)
     dest = os.path.join(os.path.realpath(MEDIA_ROOT), rel)
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    tmp = dest[:-4] + ".part.jpg"
+    # Écrite HORS de .farm/ puis déplacée, le dossier recréé AU DERNIER MOMENT : `/farm/remove`
+    # d'une planche précédente efface les dossiers de travail VIDES, et ffmpeg n'ouvre sa sortie
+    # qu'après avoir tout décodé (20 s pour 12 min) — `.farm/storyboards` disparaissait entre-temps
+    # (« Error muxing a packet : Input/output error », proxy du PGM, 2026-10-12, 3 échecs sur 3).
+    fd, tmp = tempfile.mkstemp(prefix="sb%d_" % job_id, suffix=".jpg")
+    os.close(fd)
     cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y", "-threads", str(max(1, int(threads))),
            "-skip_frame", "nokey", "-i", src, "-an", "-sn", "-dn",
            "-vf", "select='%s',scale=%d:%d:flags=bilinear,tile=%dx%d" % (_sb_select(idx), w, h, cols, rows),
@@ -1139,12 +1143,13 @@ def _storyboard(job_id, src, params, threads=2):
     finally:
         with _procs_lock:
             _running_procs.pop(job_id, None)
-    if job_id in _cancelled or proc.returncode != 0 or not os.path.isfile(tmp):
+    if job_id in _cancelled or proc.returncode != 0 or not os.path.getsize(tmp):
         _rm(tmp)
         if job_id in _cancelled:
             raise PlanError("planche annulée")
         raise PlanError("planche : ffmpeg rc=%s %s" % (proc.returncode, (err or "").strip()[-300:]))
-    os.replace(tmp, dest)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.move(tmp, dest)
     return {{"n": n, "cols": cols, "rows": rows, "w": w, "h": h, "times": [keys[i] for i in idx],
             "path": rel, "size": os.path.getsize(dest), "make_s": round(time.time() - t0, 2),
             "keyframes": len(keys)}}
