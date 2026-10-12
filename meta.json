@@ -1,8 +1,8 @@
 {
-  "version": "0.11.1",
+  "version": "0.11.3",
   "date": "2026-10-12",
   "changes": {
-    "Corrections (0.11.1)": [
+    "Corrections (0.11.3)": [
       "Planche d'images d'un LONG média en échec à coup sûr (« Error muxing a packet : Input/output error », proxy du PGM de 12 min, 3 sur 3) : le nettoyage de la planche PRÉCÉDENTE par l'orchestrateur (`/farm/remove`) efface les dossiers de travail vides, dont `.farm/storyboards`, et ffmpeg n'ouvre sa sortie qu'après tout le décodage (~20 s). La planche s'écrit désormais hors de `.farm/`, puis le dossier est recréé et le fichier déplacé à la fin. Garde : tests/verif_transcoder_storyboard.py (course simulée, reproduit l'erreur exacte avant correction).",
       "REDÉPLOIEMENT du conteneur requis."
     ],
