@@ -8,6 +8,10 @@ window.MXLPlugins["transcoder"] = {
   mount(el, vmid, ctx) {
     const toast = (ctx && ctx.toast) || (() => {});
 
+    /* Nom du média tiré d'un nom de fichier : le code du média (`<base>__<code>.<ext>`, règle du
+       2026-10-12) retiré — même expression que app/media_naming.py. */
+    const tcMediaName = n => String(n || '').replace(/__(?:[0-9a-f]{8}|[0-9a-f]{6})((?:_[va]\d{1,3}|_proxy)?(?:\.[^./]{1,8})?)$/, '$1');
+
     /* i18n (catalogue plugin.transcoder.*) — repli sur le français du 2e argument. */
     const T = (k, repli) => {
       const v = window.t ? window.t(k) : k;
@@ -547,8 +551,9 @@ window.MXLPlugins["transcoder"] = {
       if (!jobs.length) return;
 
       tbody.innerHTML = jobs.map(j => {
-        const fname = (j.input || '').split('/').pop();
-        const oname = (j.output || '').split('/').pop();
+        // Nom AFFICHÉ = nom du média, sans son code (`<base>__<code>.<ext>`) ; le chemin complet en infobulle.
+        const fname = tcMediaName((j.input || '').split('/').pop());
+        const oname = tcMediaName((j.output || '').split('/').pop());
         const p = j.params || {};
         const pr = presetById(p.preset || p.audio_preset);
         const notes = ((j.info || {}).notes || []).length;

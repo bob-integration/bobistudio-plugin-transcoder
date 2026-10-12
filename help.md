@@ -121,6 +121,14 @@ Deux réglages, à deux endroits :
 **Relancer** remet un job terminé, en échec ou annulé en file. **Purger** retire de la liste les
 jobs terminés et annulés ; les fichiers produits restent.
 
+**Code du média** : chaque sortie est un nouveau média, et son nom de fichier porte à la fin le
+code de ce média (les 6 premiers caractères de son identité) : `interview_tc__3f9a1c.mp4`. Le code
+d'une source qui en portait un ne se cumule pas. Deux sorties ne prennent donc jamais le même nom ;
+dans le cas rare où un autre média occupe déjà ce nom, le code passe à 8 caractères. L'interface
+affiche le nom du média (sans code) ; le nom complet est en infobulle et dans la fiche Infos →
+Emplacements. Les proxys de lecture suivent leur média (`.proxies/<base>__<code>_proxy.mp4`). Le
+code est retiré quand le fichier sort du nœud (export de projet, téléchargement).
+
 **Jamais d'écrasement** : un nom déjà pris devient `nom_1`, `nom_2`… La sortie s'écrit dans un
 fichier caché renommé à la fin : un fichier visible est complet, un échec ou une annulation ne
 laisse rien.

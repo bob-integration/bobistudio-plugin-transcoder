@@ -883,6 +883,48 @@ def _reserve_output(path, overwrite=False):
         return cand
 
 
+# CODE DU MÉDIA dans le nom de fichier (règle du 2026-10-12, docs/chantiers/MEDIAS_REGISTRE.md) :
+# une sortie est un NOUVEAU média ; son identité est tirée AVANT le nom, qui la porte :
+# `<base>__<code>.<ext>`, code = 6 premiers caractères hexadécimaux de l'identité (8 si un AUTRE
+# média occupe déjà ce nom). Le code d'une source codée ne se cumule pas (`clip__a1b2c3` →
+# `clip_tc__d4e5f6.mp4`). Sans code : un proxy de la ferme (nom imposé par la base). MÊME règle que
+# app/media_naming.py, vérifiée par tests/verif_code_media_nom.py — changer les deux ensemble.
+_CODE_RE = re.compile(r"^(.+?)__([0-9a-f]{{8}}|[0-9a-f]{{6}})((?:_[va]\d{{1,3}}|_proxy)?)(\.[^./]{{1,8}})?$")
+
+
+def _strip_code(name):
+    m = _CODE_RE.match(name)
+    return (m.group(1) + m.group(3) + (m.group(4) or "")) if m else name
+
+
+def _coded(path, mid, n=6):
+    d, b = os.path.split(path)
+    stem, ext = os.path.splitext(_strip_code(b))
+    out = "%s__%s%s" % (stem, mid.replace("-", "").lower()[:n], ext)
+    return os.path.join(d, out) if d else out
+
+
+def _sidecar_id(path):
+    try:
+        with open(path + ".xml", "r", encoding="utf-8", errors="replace") as f:
+            m = _ID_RE.search(f.read(65536))
+        return m.group(1) if m else ""
+    except OSError:
+        return ""
+
+
+def _reserve_coded(path, mid):
+    """Comme _reserve_output, pour le nom CODÉ du média `mid` : code à 6, à 8 si le nom est pris
+    (sur disque par un autre média, ou réservé par un job parallèle), puis suffixe en dernier recours."""
+    with _reserved_lock:
+        for n in (6, 8):
+            cand = _coded(path, mid, n)
+            if cand not in _reserved and (not os.path.exists(cand) or _sidecar_id(cand) == mid):
+                _reserved.add(cand)
+                return cand
+    return _reserve_output(_coded(path, mid, 8))
+
+
 def _release_output(path):
     with _reserved_lock:
         _reserved.discard(path)
@@ -1186,7 +1228,13 @@ def _process(job):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if os.path.realpath(out) == os.path.realpath(inp):
         raise PlanError("la sortie serait la source elle-même")
-    final = _reserve_output(out, bool(params.get("overwrite")))
+    if params.get("_farm_proxy"):
+        final = _reserve_output(out, bool(params.get("overwrite")))
+    else:
+        # Identité de la sortie AVANT son nom (il la porte) ; reprise dans le sidecar de sortie.
+        import uuid as _uuid
+        params["_out_id"] = params.get("_out_id") or str(_uuid.uuid4())
+        final = _reserve_coded(out, params["_out_id"])
     try:
         if final != out:
             _set_job(job_id, output=_rel_media(final))
@@ -1383,7 +1431,7 @@ def _write_output_sidecar(job, params, inp, out, info):
            '%s'
            '  <transcode><![CDATA[%s]]></transcode>\n'
            '</media>\n') % (
-        _uuid.uuid4(), esc(proc["source"]["asset_id"] or ""), esc(os.path.basename(out)), esc(HOSTNAME), esc(_now()),
+        params.get("_out_id") or _uuid.uuid4(), esc(proc["source"]["asset_id"] or ""), esc(os.path.basename(out)), esc(HOSTNAME), esc(_now()),
         float(dur), esc(str(preset)),
         ('  <format width="%s" height="%s" codec="%s"/>\n' % (v.get("width") or "", v.get("height") or "", esc(str(v.get("codec") or ""))))
         if v.get("width") else "",
@@ -1490,7 +1538,7 @@ def _wf_scan_one(wf, prev_sizes):
         prev_sizes[key] = st.st_size
         if prev is None or prev != st.st_size:
             continue  # pas encore stable
-        base, _ = os.path.splitext(fn)
+        base, _ = os.path.splitext(_strip_code(fn))         # le code d'une source déposée ne se cumule pas
         out_rel = os.path.join(out_dir, base + _output_ext(op, params))
         in_rel = fp if _is_ext(wf["input_dir"]) else os.path.join(wf["input_dir"], fn)
         p = dict(params)
@@ -1730,7 +1778,9 @@ def _submit(body, trusted=False):
     if job_type == "storyboard":
         out = SB_DIR + "/pending.jpg"    # réel : `.farm/storyboards/job<n>.jpg`, posé à la fin du job
     if not out:
-        base, _ = os.path.splitext(os.path.basename(params.get("_farm_src_name") or inp))
+        # Base de la SOURCE sans son code de média : la sortie prend le SIEN (cf. _reserve_coded) —
+        # `clip__a1b2c3.mov` → `clip_tc__d4e5f6.mp4`, pas `clip__a1b2c3_tc__d4e5f6.mp4`.
+        base, _ = os.path.splitext(_strip_code(os.path.basename(params.get("_farm_src_name") or inp)))
         out = os.path.join(params.get("output_dir") or "", base + "_tc" + _output_ext(job_type, params))
     job_id = _db_exec("INSERT INTO jobs(type,input,output,params,priority,created_at) VALUES(?,?,?,?,?,?)",
                       (job_type, inp, out, json.dumps(params), prio, _now()))
