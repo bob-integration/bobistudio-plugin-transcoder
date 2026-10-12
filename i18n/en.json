@@ -183,5 +183,6 @@
   "plugin.transcoder.meta_free": "Free line",
   "plugin.transcoder.meta_saved": "Output metadata saved",
   "plugin.transcoder.yes": "Yes",
-  "plugin.transcoder.no": "No"
+  "plugin.transcoder.no": "No",
+  "plugin.transcoder.m_storyboard": "Storyboard (media library)"
 }

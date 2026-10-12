@@ -1044,6 +1044,124 @@ def _run_ffmpeg(job_id, cmd, total_s, p0=0.0, p1=1.0):
     return proc.returncode, stderr_lines
 
 
+# ─── Planche d'images (base des médias) ───────────────────────────────────────
+# Une PLANCHE = n images réparties sur la durée d'un média vidéo, assemblées en une grille JPEG
+# (cols × rows cases de w × h, ordre ligne par ligne) : mode « Pellicule » de la bibliothèque et
+# survol instantané. Fabriquée à partir du PROXY de lecture (une image clé par seconde) en ne
+# décodant QUE les images clés (`-skip_frame nokey`) : les instants sont ceux des images clés, donc
+# au plus une case par seconde. Deux chemins, même fonction : à la fin d'un job de proxy de la
+# ferme (`params.storyboard`), sur le proxy tout juste écrit ; ou job `storyboard` de la ferme
+# (rattrapage d'un proxy existant). La planche est écrite sous `.farm/storyboards/` (copie de
+# travail cachée) : l'orchestrateur la rapatrie dans sa propre base puis l'efface (/farm/remove).
+SB_MAX_DEFAULT, SB_W_DEFAULT, SB_COLS, SB_QUALITY = 120, 320, 10, 5   # -q:v 5 : JPEG qualité moyenne
+SB_DIR = ".farm/storyboards"
+FARM_JOB_TYPES = ("storyboard",)   # types réservés à l'orchestrateur (jamais proposés à l'UI)
+
+
+def _sb_spec(params):
+    s = params.get("storyboard")
+    s = s if isinstance(s, dict) else {{}}
+    try:
+        n = max(1, min(400, int(s.get("max") or SB_MAX_DEFAULT)))
+        w = max(64, min(640, int(s.get("w") or SB_W_DEFAULT))) // 2 * 2
+    except (TypeError, ValueError):
+        raise PlanError("planche : max / w invalides")
+    return n, w
+
+
+def _sb_keyframes(path):
+    """Instants (s) des images clés de la 1re vidéo, lus sur les PAQUETS (démultiplexage seul)."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                          "packet=pts_time,flags", "-of", "csv=p=0", path],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True,
+                         timeout=900).stdout
+    keys = set()
+    for ln in out.splitlines():
+        t, _, fl = ln.partition(",")
+        if "K" in fl:
+            try:
+                keys.add(round(float(t), 3))
+            except ValueError:
+                pass
+    return sorted(keys)
+
+
+def _sb_pick(k, n_max):
+    """Indices de `n` images clés réparties uniformément parmi `k` (centre de chaque part), n ≤ k."""
+    n = min(int(n_max), int(k))
+    return [min(k - 1, int((i + 0.5) * k / n)) for i in range(n)] if n > 0 else []
+
+
+def _sb_select(idx):
+    """Expression `select` des indices retenus, en arbre ÉQUILIBRÉ : une somme en chaîne de 120
+    termes dépasse la profondeur de l'analyseur d'expressions de ffmpeg (« Cannot allocate memory »,
+    mesuré 2026-10-12 avec ffmpeg 7.1)."""
+    terms = ["eq(n,%d)" % i for i in idx]
+    while len(terms) > 1:
+        terms = ["(%s+%s)" % (terms[i], terms[i + 1]) if i + 1 < len(terms) else terms[i]
+                 for i in range(0, len(terms), 2)]
+    return terms[0]
+
+
+def _storyboard(job_id, src, params, threads=2):
+    """Fabrique la planche de `src` (fichier local ou URL de ferme). → description (contrat de la
+    base des médias : n, cols, rows, w, h, times) + path (relatif au volume), size, make_s."""
+    t0 = time.time()
+    n_max, w = _sb_spec(params)
+    v = (_probe(src) or {{}}).get("video") or {{}}
+    if not v.get("width") or not v.get("height"):
+        raise PlanError("planche : pas de piste vidéo")
+    keys = _sb_keyframes(src)
+    if not keys:
+        raise PlanError("planche : aucune image clé lisible")
+    idx = _sb_pick(len(keys), n_max)
+    n = len(idx)
+    cols = min(SB_COLS, n)
+    rows = (n + cols - 1) // cols
+    # Pixels carrés (c'est le cas du proxy) : la hauteur suit le rapport, paire.
+    h = max(2, int(round(w * float(v["height"]) / float(v["width"]) / 2.0)) * 2)
+    rel = "%s/job%d.jpg" % (SB_DIR, job_id)
+    dest = os.path.join(os.path.realpath(MEDIA_ROOT), rel)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    tmp = dest[:-4] + ".part.jpg"
+    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y", "-threads", str(max(1, int(threads))),
+           "-skip_frame", "nokey", "-i", src, "-an", "-sn", "-dn",
+           "-vf", "select='%s',scale=%d:%d:flags=bilinear,tile=%dx%d" % (_sb_select(idx), w, h, cols, rows),
+           "-frames:v", "1", "-q:v", str(SB_QUALITY), tmp]
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, universal_newlines=True)
+    with _procs_lock:
+        _running_procs[job_id] = proc
+    try:
+        _, err = proc.communicate(timeout=1800)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        _, err = proc.communicate()
+    finally:
+        with _procs_lock:
+            _running_procs.pop(job_id, None)
+    if job_id in _cancelled or proc.returncode != 0 or not os.path.isfile(tmp):
+        _rm(tmp)
+        if job_id in _cancelled:
+            raise PlanError("planche annulée")
+        raise PlanError("planche : ffmpeg rc=%s %s" % (proc.returncode, (err or "").strip()[-300:]))
+    os.replace(tmp, dest)
+    return {{"n": n, "cols": cols, "rows": rows, "w": w, "h": h, "times": [keys[i] for i in idx],
+            "path": rel, "size": os.path.getsize(dest), "make_s": round(time.time() - t0, 2),
+            "keyframes": len(keys)}}
+
+
+def _storyboard_job(job, params, inp):
+    """Job `storyboard` de la ferme : la planche seule, d'un proxy existant."""
+    job_id = job["id"]
+    _phase[job_id] = "planche"
+    sb = _storyboard(job_id, inp, params, _threads_per_job())
+    info = {{"notes": [], "storyboard": sb, "result": {{"size": sb["size"], "encode_s": sb["make_s"]}}}}
+    _set_job(job_id, info=json.dumps(info), output=sb["path"])
+    log("job #%d : planche %d images (%dx%d) en %.1f s, %d octets" % (job_id, sb["n"], sb["cols"], sb["rows"],
+                                                                       sb["make_s"], sb["size"]))
+    return "done", None
+
+
 def _process(job):
     job_id = job["id"]
     try:
@@ -1053,6 +1171,10 @@ def _process(job):
     # Source DISTANTE (ferme) : lue par ffmpeg en HTTP sur le transcoder du nœud qui la détient.
     remote = _is_farm_url(job["input"])
     inp = job["input"] if remote else _safe(job["input"], allow_ext=True)
+    if job["type"] == "storyboard":
+        if not remote and not os.path.isfile(inp):
+            raise PlanError("source introuvable : %s" % job["input"])
+        return _storyboard_job(job, params, inp)
     out = _safe(job["output"])
     if not remote and not os.path.isfile(inp):
         raise PlanError("source introuvable : %s" % job["input"])
@@ -1132,6 +1254,16 @@ def _encode(job, params, inp, out):
     info["result"] = {{"size": os.path.getsize(out), "encode_s": round(took, 1),
                       "realtime_factor": round(total / took, 2) if took > 0 and total else None}}
     _set_job(job_id, info=json.dumps(info))
+    if params.get("_farm_proxy") and params.get("storyboard"):
+        # Planche d'images à partir du proxy TOUT JUSTE écrit (images clés seules) : un échec ici
+        # ne coûte pas le proxy — il est dit (`storyboard_error`), la base relance une planche seule.
+        _phase[job_id] = "planche"
+        try:
+            info["storyboard"] = _storyboard(job_id, out, params, threads)
+        except Exception as e:
+            info["storyboard_error"] = str(e)
+            log("job #%d : planche non faite : %s" % (job_id, e), "warning")
+        _set_job(job_id, info=json.dumps(info))
     try:
         # Proxy de lecture : une INSTANCE du média source, pas un nouveau média — pas de sidecar
         # (la base des médias l'enregistre elle-même, sous le média qu'il sert).
@@ -1554,7 +1686,7 @@ def _submit(body, trusted=False):
     for k in _SUBMIT_KEYS:
         if k in body and body[k] not in (None, "") and k not in params:
             params[k] = body[k]
-    if job_type not in JOB_TYPES:
+    if job_type not in JOB_TYPES and not (trusted and job_type in FARM_JOB_TYPES):
         return 400, {{"ok": False, "error": "type invalide (%s)" % ", ".join(JOB_TYPES)}}
     if not trusted:
         for k in [k for k in params if k.startswith("_farm")]:
@@ -1580,13 +1712,18 @@ def _submit(body, trusted=False):
     # points incohérents) plutôt qu'en file d'attente.
     try:
         prio = _parse_priority(params.pop("priority", None))
-        p = _resolve_presets(job_type, params)
-        _seek_args(p)
-        _audio_spec(job_type, p)
-        if job_type == "video":
-            _parse_cadence(p, False)
+        if job_type == "storyboard":
+            _sb_spec(params)
+        else:
+            p = _resolve_presets(job_type, params)
+            _seek_args(p)
+            _audio_spec(job_type, p)
+            if job_type == "video":
+                _parse_cadence(p, False)
     except PlanError as e:
         return 400, {{"ok": False, "error": str(e)}}
+    if job_type == "storyboard":
+        out = SB_DIR + "/pending.jpg"    # réel : `.farm/storyboards/job<n>.jpg`, posé à la fin du job
     if not out:
         base, _ = os.path.splitext(os.path.basename(params.get("_farm_src_name") or inp))
         out = os.path.join(params.get("output_dir") or "", base + "_tc" + _output_ext(job_type, params))
@@ -1905,6 +2042,7 @@ class ControlHandler(BaseHTTPRequestHandler):
         if path == "/state":
             st = {{"plugin_version": PLUGIN_VERSION, "media_root": MEDIA_ROOT,
                   "farm_capable": bool(os.environ.get("MXL_AGENT_TOKEN")),
+                  "storyboard": True,   # sait faire la planche d'images (job `storyboard`, ≥ 0.11.0)
                   "ext_available": os.path.isdir(EXT_ROOT),
                   "log_level": LOG_LEVEL}}   # lisible en condition de macro
             st.update(_counts())

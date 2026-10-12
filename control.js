@@ -376,7 +376,8 @@ window.MXLPlugins["transcoder"] = {
 
     const MODE_LABELS = {
       video: T('plugin.transcoder.m_video','Vidéo → Vidéo'), audio: T('plugin.transcoder.m_audio','Audio → Audio'),
-      extract: T('plugin.transcoder.m_extract','Extraire audio'), slate: T('plugin.transcoder.m_slate','Audio → Vidéo')
+      extract: T('plugin.transcoder.m_extract','Extraire audio'), slate: T('plugin.transcoder.m_slate','Audio → Vidéo'),
+      storyboard: T('plugin.transcoder.m_storyboard','Planche d\'images (base des médias)')
     };
     const STATUS_LABELS = {
       pending: T('plugin.transcoder.st_pending', 'en attente'), running: T('plugin.transcoder.st_running', 'en cours'),

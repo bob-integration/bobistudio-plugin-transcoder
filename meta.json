@@ -1,7 +1,14 @@
 {
-  "version": "0.10.0",
+  "version": "0.11.0",
   "date": "2026-10-12",
   "changes": {
+    "Planche d'images de la base des médias (0.11.0)": [
+      "★ PLANCHE D'IMAGES : à la fin d'un job de proxy de la ferme, le transcoder fabrique aussi, à partir du proxy tout juste écrit, une planche JPEG de 120 cases au plus (une par image clé au plus, donc une par seconde), réparties uniformément sur la durée, cases de 320 px de large (hauteur selon le rapport), 10 par rangée, qualité moyenne. Seules les images clés sont décodées (`-skip_frame nokey`).",
+      "★ Nouveau type de job `storyboard`, réservé à l'orchestrateur (refusé à l'interface et aux macros) : la planche seule, d'un proxy existant (rattrapage des proxys faits avant cette version). Priorité basse, par la ferme.",
+      "La planche est écrite sous `.farm/storyboards/job<n>.jpg` (copie de travail cachée) ; l'orchestrateur la rapatrie dans sa base puis l'efface. Ses instants exacts et sa géométrie sont publiés dans `info.storyboard` du job. Un échec de la planche ne coûte pas le proxy (`info.storyboard_error`).",
+      "`/state.storyboard = true` : la ferme ne confie un job de planche qu'à un transcoder qui le sait faire.",
+      "REDÉPLOIEMENT du conteneur requis."
+    ],
     "Proxy de lecture de la base des médias (0.10.0)": [
       "★ Nouveau préréglage FIXE « Proxy de lecture » (`playback_proxy`) : H.264 High 4:2:0 8 bits, hauteur 540 (jamais agrandie, largeur paire au même rapport), cadence d'origine (désentrelacé une image par image), une image clé par seconde à intervalle fixe, moov en tête (`+faststart`), AAC 128k stéréo = les deux premiers canaux. Pour un média audio seul : `aac_128` (M4A, moov en tête).",
       "La base des médias confie ses proxys à la FERME DE TRANSCODAGE (priorité basse) : le job arrive avec un nom de sortie imposé (`<dossier>/.proxies/<nom>_proxy.mp4`), l'écrasement permis (« Recréer ») et SANS sidecar — un proxy est une instance du média source, pas un nouveau média.",

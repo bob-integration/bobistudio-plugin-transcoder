@@ -183,5 +183,6 @@
   "plugin.transcoder.meta_free": "Ligne libre",
   "plugin.transcoder.meta_saved": "Métadonnées des sorties enregistrées",
   "plugin.transcoder.yes": "Oui",
-  "plugin.transcoder.no": "Non"
+  "plugin.transcoder.no": "Non",
+  "plugin.transcoder.m_storyboard": "Planche d'images (base des médias)"
 }
