@@ -1,7 +1,10 @@
 {
-  "version": "0.11.0",
+  "version": "0.11.1",
   "date": "2026-10-12",
   "changes": {
+    "Journal et commande ffmpeg restent ouverts (0.11.1)": [
+      "Les sections « Journal ffmpeg » et « Commande ffmpeg » du détail d'un job se refermaient à chaque rafraîchissement de la file : leur état ouvert / fermé est désormais retenu par job."
+    ],
     "Planche d'images de la base des médias (0.11.0)": [
       "★ PLANCHE D'IMAGES : à la fin d'un job de proxy de la ferme, le transcoder fabrique aussi, à partir du proxy tout juste écrit, une planche JPEG de 120 cases au plus (une par image clé au plus, donc une par seconde), réparties uniformément sur la durée, cases de 320 px de large (hauteur selon le rapport), 10 par rangée, qualité moyenne. Seules les images clés sont décodées (`-skip_frame nokey`).",
       "★ Nouveau type de job `storyboard`, réservé à l'orchestrateur (refusé à l'interface et aux macros) : la planche seule, d'un proxy existant (rattrapage des proxys faits avant cette version). Priorité basse, par la ferme.",

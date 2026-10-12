@@ -392,6 +392,10 @@ window.MXLPlugins["transcoder"] = {
 
     const Q = { status: '', type: '', q: '', limit: 200 };
     const _open = new Set();          // jobs dont le détail est déplié (survit au rafraîchissement)
+    // Sections repliables du détail (journal, commande) : état choisi par l'utilisateur, par job —
+    // le rafraîchissement périodique refait le HTML et les refermait aussitôt (signalé le 2026-10-12).
+    const _dsecOpen = new Map();      // `${id}:log|cmd` → true/false
+    const dsecOpen = (id, k, dflt) => _dsecOpen.has(id + ':' + k) ? _dsecOpen.get(id + ':' + k) : dflt;
     const _details = {};              // id → dernier /job reçu
     let _jobsTimer = null, _limit = 1, _lastJobs = [], _alive = true;
 
@@ -554,6 +558,11 @@ window.MXLPlugins["transcoder"] = {
       if (_open.has(id)) _open.delete(id); else { _open.add(id); loadDetail(id); }
       renderJobs({ jobs: _lastJobs, total: _lastJobs.length });
     });
+    // `toggle` ne remonte pas : écouté en capture. Retient l'état voulu pour le prochain rendu.
+    $('.tc-queue-tbody').addEventListener('toggle', ev => {
+      const d = ev.target;
+      if (d && d.dataset && d.dataset.dsec) _dsecOpen.set(d.dataset.dsec, d.open);
+    }, true);
     $('.tc-queue-tbody').addEventListener('change', async ev => {
       const sel = ev.target.closest('.tc-prio-sel');
       if (!sel) return;
@@ -659,11 +668,11 @@ window.MXLPlugins["transcoder"] = {
       if (j.error) out.push(section(T('plugin.transcoder.d_error', 'Erreur'), `<pre class="tc-pre tc-err">${esc(j.error)}</pre>`));
       const tail = j.log_tail || i.log_tail;
       if (tail && tail.length) {
-        out.push(`<details class="tc-dsec"${j.status === 'failed' ? ' open' : ''}><summary class="tc-dsec-hd">${esc(T('plugin.transcoder.d_log', 'Journal ffmpeg'))}</summary><pre class="tc-pre">${esc(tail.join('\n'))}</pre></details>`);
+        out.push(`<details class="tc-dsec" data-dsec="${j.id}:log"${dsecOpen(j.id, 'log', j.status === 'failed') ? ' open' : ''}><summary class="tc-dsec-hd">${esc(T('plugin.transcoder.d_log', 'Journal ffmpeg'))}</summary><pre class="tc-pre">${esc(tail.join('\n'))}</pre></details>`);
       }
       if (i.cmd) {
         const c = i.cmd.map(a => /[\s'"|;&()\[\]]/.test(a) ? "'" + a.replace(/'/g, "'\\''") + "'" : a).join(' ');
-        out.push(`<details class="tc-dsec"><summary class="tc-dsec-hd">${esc(T('plugin.transcoder.d_cmd', 'Commande ffmpeg'))}</summary><pre class="tc-pre">${esc(c)}</pre><button class="btn tc-mini" data-action="copy" data-text="${esc(c)}">${esc(T('plugin.transcoder.copy', 'Copier'))}</button></details>`);
+        out.push(`<details class="tc-dsec" data-dsec="${j.id}:cmd"${dsecOpen(j.id, 'cmd', false) ? ' open' : ''}><summary class="tc-dsec-hd">${esc(T('plugin.transcoder.d_cmd', 'Commande ffmpeg'))}</summary><pre class="tc-pre">${esc(c)}</pre><button class="btn tc-mini" data-action="copy" data-text="${esc(c)}">${esc(T('plugin.transcoder.copy', 'Copier'))}</button></details>`);
       }
       return out.join('');
     }
