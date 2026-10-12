@@ -125,6 +125,15 @@ def _dnxhr(label, prof, pix="yuv422p"):
             "pix_fmt": pix, "ext": ".mov", "audio": "pcm", "layout": "tracks", "interlace": False}}
 
 VIDEO_PRESETS = {{
+    # PROXY DE LECTURE de la base des médias (fiche Infos, lecteur du navigateur) : format FIXE.
+    # H.264 High 4:2:0 8 bits, hauteur 540 (jamais agrandie, largeur selon le rapport), cadence
+    # d'origine (désentrelacé une image par image), une image clé par seconde (curseur fluide),
+    # moov en tête (lecture avant la fin du téléchargement), AAC 128k stéréo = les 2 premiers canaux.
+    "playback_proxy": {{"label": "Proxy de lecture (H.264 540p, navigateur)", "family": "H.264 / H.265",
+                       "codec": "libx264", "args": ["-profile:v", "high", "-preset", "veryfast", "-crf", "23",
+                                                    "-maxrate", "3M", "-bufsize", "6M"],
+                       "pix_fmt": "yuv420p", "ext": ".mp4", "audio": "aac", "abitrate": "128k", "layout": "stereo",
+                       "interlace": False, "max_h": 540, "gop_s": 1, "faststart": True}},
     "h264_proxy":    {{"label": "H.264 Proxy (crf 28)", "family": "H.264 / H.265", "codec": "libx264",
                       "args": ["-preset", "veryfast", "-crf", "28"], "pix_fmt": "yuv420p", "ext": ".mp4",
                       "audio": "aac", "layout": "stereo", "interlace": True}},
@@ -174,6 +183,9 @@ VIDEO_PRESETS = {{
 }}
 
 AUDIO_PRESETS = {{
+    # Proxy de lecture d'un média AUDIO seul (base des médias) : M4A, moov en tête.
+    "aac_128":  {{"label": "AAC 128k (proxy de lecture)", "codec": "aac", "bitrate": "128k", "ext": ".m4a", "lossless": False,
+                 "faststart": True}},
     "aac_192":  {{"label": "AAC 192k",        "codec": "aac",        "bitrate": "192k", "ext": ".m4a", "lossless": False}},
     "aac_256":  {{"label": "AAC 256k",        "codec": "aac",        "bitrate": "256k", "ext": ".m4a", "lossless": False}},
     "mp3_320":  {{"label": "MP3 320k",        "codec": "libmp3lame", "bitrate": "320k", "ext": ".mp3", "lossless": False}},
@@ -484,6 +496,11 @@ def _color_tags(h):
 # ─── Plan vidéo ───────────────────────────────────────────────────────────────
 def _target_size(preset, src_w, src_h, req_w, req_h, notes):
     want_w, want_h = (req_w, req_h) if (req_w and req_h) else (src_w, src_h)
+    if preset.get("max_h") and not (req_w and req_h) and src_h:
+        # Hauteur plafonnée, JAMAIS agrandie ; largeur paire au même rapport (`scale` garde le
+        # rapport d'affichage d'une source anamorphique par l'aspect des pixels).
+        h = min(int(preset["max_h"]), src_h) // 2 * 2
+        return max(2, int(round(h * src_w / float(src_h) / 2)) * 2), h
     sizes = preset.get("sizes")
     if not sizes:
         return want_w, want_h
@@ -582,6 +599,10 @@ def _plan_video(preset, probe, params, notes):
         _note_fps(notes, rate, dst_rate)
 
     enc = ["-c:v", preset["codec"]] + list(preset.get("args") or []) + ["-pix_fmt", preset["pix_fmt"]]
+    if preset.get("gop_s"):
+        # Une image clé toutes les `gop_s` secondes, à intervalle FIXE (pas de clé sur changement de plan).
+        g = str(max(1, int(round(float(dst_rate) * preset["gop_s"]))))
+        enc += ["-g", g, "-keyint_min", g, "-sc_threshold", "0"]
     if dst_i:
         enc += ["-flags", "+ildct+ilme", "-top", "1", "-field_order", "tt"]
     vf.append(_color_tags(dst_h))
@@ -742,7 +763,7 @@ def _audio_spec(job_type, params):
             layout = p["layout"]
         if p["audio"] == "pcm":
             return "pcm_s24le", None, layout, False, True, 0
-        return "aac", "192k", layout, False, False, 0
+        return "aac", p.get("abitrate") or "192k", layout, False, False, 0
     if job_type == "slate":
         return "aac", "192k", ("stereo" if layout == "auto" else layout), False, False, 0
     ap = AUDIO_PRESETS[params["_audio_preset"]]
@@ -826,6 +847,10 @@ def _build(job_type, inp, out, params, probe, gain_db=0.0):
     cmd += maps + venc + aenc
     if job_type == "video":
         cmd += ["-map_metadata", "0"]
+    preset = (VIDEO_PRESETS.get(params.get("_preset")) if job_type == "video"
+              else AUDIO_PRESETS.get(params.get("_audio_preset"))) or {{}}
+    if preset.get("faststart"):
+        cmd += ["-movflags", "+faststart"]
     cmd.append(out)
     return cmd, info
 
@@ -1108,7 +1133,10 @@ def _encode(job, params, inp, out):
                       "realtime_factor": round(total / took, 2) if took > 0 and total else None}}
     _set_job(job_id, info=json.dumps(info))
     try:
-        _write_output_sidecar(job, params, inp, out, info)
+        # Proxy de lecture : une INSTANCE du média source, pas un nouveau média — pas de sidecar
+        # (la base des médias l'enregistre elle-même, sous le média qu'il sert).
+        if not params.get("_farm_proxy"):
+            _write_output_sidecar(job, params, inp, out, info)
     except Exception as e:                                       # la sortie reste bonne sans lui
         log("job #%d : sidecar de sortie non écrit : %s" % (job_id, e), "warning")
     # Watchfolder « supprimer la source » : jamais sur un dossier réseau (lecture seule), et

@@ -1,7 +1,13 @@
 {
-  "version": "0.9.3",
-  "date": "2026-10-11",
+  "version": "0.10.0",
+  "date": "2026-10-12",
   "changes": {
+    "Proxy de lecture de la base des médias (0.10.0)": [
+      "★ Nouveau préréglage FIXE « Proxy de lecture » (`playback_proxy`) : H.264 High 4:2:0 8 bits, hauteur 540 (jamais agrandie, largeur paire au même rapport), cadence d'origine (désentrelacé une image par image), une image clé par seconde à intervalle fixe, moov en tête (`+faststart`), AAC 128k stéréo = les deux premiers canaux. Pour un média audio seul : `aac_128` (M4A, moov en tête).",
+      "La base des médias confie ses proxys à la FERME DE TRANSCODAGE (priorité basse) : le job arrive avec un nom de sortie imposé (`<dossier>/.proxies/<nom>_proxy.mp4`), l'écrasement permis (« Recréer ») et SANS sidecar — un proxy est une instance du média source, pas un nouveau média.",
+      "Les autres préréglages sont inchangés.",
+      "REDÉPLOIEMENT du conteneur requis."
+    ],
     "Métadonnées des sorties : un formulaire (0.9.3)": [
       "★ Le réglage « Métadonnées des sorties » n'est plus un texte « clé = valeur » : un onglet « Métadonnées » propose les champs de la base des médias (titre, description, mots-clés + champs personnalisés, chacun avec le contrôle de son type — liste pour un enum, case oui/non, date, nombre) et des lignes libres pour toute autre clé. Même formulaire pour les métadonnées de chaque dossier de dépôt.",
       "Enregistré dans la base du conteneur (POST /meta, lisible en GET), appliqué À CHAUD sans redéploiement ; exposé aux macros (action « Métadonnées des sorties »). L'ancien réglage texte du déploiement ne sert plus que d'amorce tant que rien n'est enregistré (lecture texte ou dict conservée).",
