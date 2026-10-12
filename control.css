@@ -385,3 +385,9 @@ details.tc-dsec > summary.tc-dsec-hd { cursor:pointer; }
 .tc-meta-ctl, .tc-meta-fk, .tc-meta-fv { width:100%; box-sizing:border-box; font-size:0.85em; background:var(--bg-input); color:var(--text); border:1px solid var(--border-soft); border-radius:4px; padding:4px 8px; }
 .tc-meta-free { display:grid; grid-template-columns:140px 1fr auto; gap:8px; align-items:center; }
 .tc-meta-add { align-self:flex-start; }
+
+/* Travaux de la ferme en attente (au-dessus de la file) */
+.tc-farm-wait { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; margin:0 0 8px; padding:6px 10px;
+  border:1px solid var(--border-soft); border-radius:6px; font-size:0.88em; color:var(--text-muted); }
+.tc-farm-wait[hidden] { display:none; }
+.tc-farm-wait strong { color:var(--text); font-weight:600; }

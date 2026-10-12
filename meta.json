@@ -1,7 +1,11 @@
 {
-  "version": "0.11.1",
+  "version": "0.11.2",
   "date": "2026-10-12",
   "changes": {
+    "Travaux de la ferme en attente (0.11.2)": [
+      "Au-dessus de la file d'attente : « N travaux de la ferme en attente » et un lien « Voir la ferme », quand ce transcoder est inscrit à la ferme et que des travaux attendent dans la file commune. L'infobulle explique que la ferme ne lui confie un travail que lorsqu'il a une place libre. Rien sans la permission « gestion des médias », rien en page publique.",
+      "Interface seulement : pas de redéploiement nécessaire."
+    ],
     "Journal et commande ffmpeg restent ouverts (0.11.1)": [
       "Les sections « Journal ffmpeg » et « Commande ffmpeg » du détail d'un job se refermaient à chaque rafraîchissement de la file : leur état ouvert / fermé est désormais retenu par job."
     ],

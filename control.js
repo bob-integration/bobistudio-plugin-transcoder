@@ -422,6 +422,7 @@ window.MXLPlugins["transcoder"] = {
         active = (d.counts.running || 0) + (d.counts.pending || 0);
         renderHeader(d);
         renderJobs(d);
+        loadFarmWait();
         await Promise.all(Array.from(_open).map(loadDetail));
       } catch(e) {
         console.error('transcoder /jobs', e);
@@ -431,6 +432,42 @@ window.MXLPlugins["transcoder"] = {
       // Un seul minuteur, même si deux chargements se chevauchent ; aucun après démontage.
       if (_jobsTimer) clearTimeout(_jobsTimer);
       _jobsTimer = _alive ? setTimeout(loadJobs, active > 0 ? 2000 : 8000) : null;
+    }
+
+    // ── Travaux de la FERME en attente (orchestrateur, pas le conteneur) ──
+    // La ferme ne confie un travail à ce transcoder que lorsqu'il a une place libre : tant qu'ils
+    // attendent dans la file commune, ils n'apparaissent pas ici — d'où cette ligne. Affichée
+    // seulement si ce transcoder est inscrit et que des travaux attendent ; rien sans la permission
+    // « gestion des médias » (403), rien en page publique (API privée de l'orchestrateur).
+    let _farmAt = 0;
+    async function loadFarmWait(force) {
+      const box = $('.tc-farm-wait');
+      if (!box || (ctx && ctx.base)) return;
+      if (!force && Date.now() - _farmAt < 7000) return;
+      _farmAt = Date.now();
+      const hide = () => { box.hidden = true; box.innerHTML = ''; };
+      try {
+        const rs = await fetch('/api/transcode-farm/state');
+        if (!rs.ok) return hide();
+        const me = ((await rs.json()).members || []).find(m => +m.vmid === +vmid);
+        if (!me || !me.member) return hide();
+        const rj = await fetch('/api/transcode-farm/jobs?status=pending&limit=1');
+        if (!rj.ok) return hide();
+        const n = ((await rj.json()).counts || {}).pending || 0;
+        if (!n) return hide();
+        const help = T('plugin.transcoder.farm_wait_help', 'Travaux en attente dans la file commune de la ferme de transcodage. La ferme n\'en confie un à ce transcoder que lorsqu\'il a une place libre (jobs simultanés) : ils n\'entrent dans cette file qu\'à ce moment-là.');
+        box.title = help;
+        box.innerHTML = `<span><strong>${esc((n === 1 ? T('plugin.transcoder.farm_wait_1', '1 travail de la ferme en attente')
+            : T('plugin.transcoder.farm_wait_n', '{n} travaux de la ferme en attente')).replace('{n}', n))}</strong></span>
+          <a class="tc-farm-link" href="/medias">${esc(T('plugin.transcoder.farm_wait_link', 'Voir la ferme'))}</a>`;
+        box.hidden = false;
+        // Sur la page Médias, l'onglet « Ferme de transcodage » est à côté : on y bascule sans recharger.
+        box.querySelector('.tc-farm-link').onclick = e => {
+          if (window.mediasMode && document.getElementById('medias-mode-farm')) {
+            e.preventDefault(); window.mediasMode('farm'); window.scrollTo(0, 0);
+          }
+        };
+      } catch (e) { hide(); }
     }
 
     function renderHeader(d) {
