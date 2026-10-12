@@ -64,6 +64,14 @@ appliqué à toutes les pistes pour atteindre −23 LUFS. Le gain est plafonné 
 **Entrée / Sortie** : secondes (`12.5`) ou `HH:MM:SS.ms`. Le timecode à images (`HH:MM:SS:FF`)
 est refusé plutôt que deviné.
 
+## Métadonnées des sorties
+
+Les métadonnées écrites dans les sorties se règlent par un **formulaire** : les champs de la base des médias (titre, description, mots-clés, champs personnalisés) et des lignes libres. Elles s'appliquent à chaud, au réglage comme par dossier de dépôt. Chaque sortie entre dans la base des médias avec son sidecar complet : filiation vers la source, traitement, loudness, durées, commande et versions. Pour un dossier de dépôt, la fiche dit aussi d'où elle arrive (dossier, fichier déposé, taille, date). Le fichier déposé lui-même n'entre pas dans la base.
+
+## Proxy de lecture
+
+Préréglage **fixe** « Proxy de lecture » réservé à la base des médias : MP4 H.264 en 540 lignes, une image clé par seconde, lecture rapide (faststart), AAC stéréo 128 kb/s ; M4A pour un média audio seul. Il n'est pas proposé dans la liste des préréglages : la base des médias le demande par la ferme de transcodage, en **priorité basse**, avec une sortie imposée dans le dossier caché `.proxies` à côté de l'original, sans sidecar. Un transcoder inscrit à la ferme **sans projet** est nécessaire : sans lui, la demande attend (« en attente d'un transcoder » dans la fiche du média et dans la ferme). Mettre ce transcoder à jour (0.10.0 ou plus) avant d'activer les proxys.
+
 ## Format du projet
 
 Le bouton **Format du projet** définit les valeurs par défaut (résolution, cadence, codecs,
