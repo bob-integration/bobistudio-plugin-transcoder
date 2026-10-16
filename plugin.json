@@ -9,7 +9,7 @@
   },
   "runtime": "docker",
   "image": "media",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Conversion de fichiers vidéo/audio : presets broadcast (XDCAM HD422, AVC-Intra, ProRes, DNxHD/HR), audio multipiste PCM conservé, entrelacé respecté, loudness EBU R128, watchfolders.",
   "nav": {
     "section": "medias",

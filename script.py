@@ -1318,8 +1318,6 @@ def _process(job):
     if not remote and not os.path.isfile(inp):
         raise PlanError("source introuvable : %s" % job["input"])
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    if os.path.realpath(out) == os.path.realpath(inp):
-        raise PlanError("la sortie serait la source elle-même")
     if params.get("_farm_proxy"):
         final = _reserve_output(out, bool(params.get("overwrite")))
     else:
@@ -1328,6 +1326,11 @@ def _process(job):
         mid, n0 = _media_identity(inp, params)
         params["_media_id"], params["_version"] = mid, _version_key(job["type"], params)
         final = _reserve_coded(out, mid, params["_version"], n0)
+    # Vérifiée sur le nom FINAL : `out` est la base de la source avant le code et la clé de version
+    # (`clip.mp4` pour `clip.mp4`), ce n'est pas le fichier qui sera écrit.
+    if os.path.realpath(final) == os.path.realpath(inp):
+        _release_output(final)
+        raise PlanError("la sortie serait la source elle-même")
     try:
         if final != out:
             _set_job(job_id, output=_rel_media(final))

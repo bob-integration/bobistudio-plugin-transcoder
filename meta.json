@@ -1,7 +1,11 @@
 {
-  "version": "0.13.0",
+  "version": "0.13.1",
   "date": "2026-10-16",
   "changes": {
+    "Correction (0.13.1)": [
+      "Une source SANS code dans son nom (fichier d'avant la règle) avec la même extension que la sortie était refusée (« la sortie serait la source elle-même ») : la vérification portait sur le nom avant code et clé de version. Elle porte désormais sur le nom final. Vu au premier essai réel (job #87).",
+      "REDÉPLOIEMENT du conteneur requis."
+    ],
     "★ Une sortie est une VERSION du média source (0.13.0)": [
       "★ Une sortie (opération, dossier de dépôt, ferme) n'est plus un nouveau média : c'est une VERSION du média de la source, rangée sous SA fiche. Elle porte le MÊME code que la source et la clé de la version en suffixe : `clip__a1b2c3.mov` → `clip__a1b2c3_h264.mp4`, `clip__a1b2c3_xdcam.mxf`. Clé = nom court du préréglage (h264, h265, xdcam, avci100, proreshq, dnxhrhq, ffv1, wav…), remplaçable par le paramètre `version` (UI, macro). Le suffixe `_tc` disparaît.",
       "★ Le sidecar de sortie porte l'identité du média SOURCE et `version=\"<clé>\"` (plus de `derived_from`) ; le bloc <transcode> dit aussi la clé et le libellé de la version.",
