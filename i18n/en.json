@@ -188,5 +188,8 @@
   "plugin.transcoder.farm_wait_1": "1 farm job waiting",
   "plugin.transcoder.farm_wait_help": "Jobs waiting in the transcoding farm's shared queue. The farm hands one to this transcoder only when it has a free slot (simultaneous jobs): they enter this queue only at that moment.",
   "plugin.transcoder.farm_wait_link": "View the farm",
-  "plugin.transcoder.farm_wait_n": "{n} farm jobs waiting"
+  "plugin.transcoder.farm_wait_n": "{n} farm jobs waiting",
+  "plugin.transcoder.version_key": "Version",
+  "plugin.transcoder.version_ph": "the preset's (h264…)",
+  "plugin.transcoder.version_help": "The output is a version of the source media, filed under its record. Empty: the preset's short name (h264, xdcam…). The same job run again replaces its version."
 }

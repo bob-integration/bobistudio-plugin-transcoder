@@ -230,6 +230,11 @@
           <span class="tc-field-label" data-i18n="plugin.transcoder.folder_rel">Dossier (relatif à /mnt/media)</span>
           <input class="tc-opt-outdir" type="text" data-i18n-ph="plugin.transcoder.out_ph" placeholder="ex : Sorties/HD">
         </label>
+        <label class="tc-field">
+          <span class="tc-field-label" data-i18n="plugin.transcoder.version_key">Version</span>
+          <input class="tc-opt-version" type="text" maxlength="16" pattern="[a-z][a-z0-9]{0,15}" data-i18n-ph="plugin.transcoder.version_ph" placeholder="celle du preset (h264…)"
+                 data-i18n-title="plugin.transcoder.version_help" title="La sortie est une version du média source, rangée sous sa fiche. Vide : le nom court du preset (h264, xdcam…). Le même job refait remplace sa version.">
+        </label>
       </div>
     </div>
 

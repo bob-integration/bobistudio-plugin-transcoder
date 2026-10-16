@@ -66,7 +66,7 @@ est refusé plutôt que deviné.
 
 ## Métadonnées des sorties
 
-Les métadonnées écrites dans les sorties se règlent par un **formulaire** : les champs de la base des médias (titre, description, mots-clés, champs personnalisés) et des lignes libres. Elles s'appliquent à chaud, au réglage comme par dossier de dépôt. Chaque sortie entre dans la base des médias avec son sidecar complet : filiation vers la source, traitement, loudness, durées, commande et versions. Pour un dossier de dépôt, la fiche dit aussi d'où elle arrive (dossier, fichier déposé, taille, date). Le fichier déposé lui-même n'entre pas dans la base.
+Les métadonnées écrites dans les sorties se règlent par un **formulaire** : les champs de la base des médias (titre, description, mots-clés, champs personnalisés) et des lignes libres. Elles s'appliquent à chaud, au réglage comme par dossier de dépôt. Chaque sortie entre dans la base des médias, comme version du média source, avec son sidecar complet : traitement, loudness, durées, commande et versions. Pour un dossier de dépôt, la fiche dit aussi d'où elle arrive (dossier, fichier déposé, taille, date). Le fichier déposé lui-même n'entre pas dans la base.
 
 ## Proxy de lecture
 
@@ -121,17 +121,24 @@ Deux réglages, à deux endroits :
 **Relancer** remet un job terminé, en échec ou annulé en file. **Purger** retire de la liste les
 jobs terminés et annulés ; les fichiers produits restent.
 
-**Code du média** : chaque sortie est un nouveau média, et son nom de fichier porte à la fin le
-code de ce média (les 6 premiers caractères de son identité) : `interview_tc__3f9a1c.mp4`. Le code
-d'une source qui en portait un ne se cumule pas. Deux sorties ne prennent donc jamais le même nom ;
-dans le cas rare où un autre média occupe déjà ce nom, le code passe à 8 caractères. L'interface
-affiche le nom du média (sans code) ; le nom complet est en infobulle et dans la fiche Infos →
-Emplacements. Les proxys de lecture suivent leur média (`.proxies/<base>__<code>_proxy.mp4`). Le
-code est retiré quand le fichier sort du nœud (export de projet, téléchargement).
+**Une sortie est une VERSION du média source** (0.13.0) : elle n'ouvre pas de nouvelle fiche, elle
+se range sous celle de la source, à côté de l'original, dans l'onglet « Versions ». Son nom de
+fichier porte le MÊME code que la source (les 6 premiers caractères de son identité), suivi de la
+clé de la version, le nom court du préréglage : `interview__3f9a1c.mov` donne
+`interview__3f9a1c_h264.mp4`, `interview__3f9a1c_xdcam.mxf`. Le paramètre **Version** impose une
+autre clé (minuscules et chiffres, une lettre d'abord). Dans le cas rare où un autre média occupe
+déjà ce nom, le code passe à 8 caractères. Les proxys de lecture suivent leur média
+(`.proxies/<base>__<code>_proxy.mp4`). Code et clé de version sont retirés quand le fichier sort du
+nœud (export de projet, téléchargement).
 
-**Jamais d'écrasement** : un nom déjà pris devient `nom_1`, `nom_2`… La sortie s'écrit dans un
-fichier caché renommé à la fin : un fichier visible est complet, un échec ou une annulation ne
-laisse rien.
+**Le même job refait** (même source, même version) retrouve son fichier et le **remplace** : une
+version n'est jamais doublée. Une source sans identité (dossier de dépôt, partage réseau) reçoit
+une identité tirée de son contenu : la base range la sortie sous le média de ce contenu s'il est
+connu ; sinon la fiche naît de la version, et la source importée plus tard en devient l'original.
+
+**Jamais d'écrasement d'un autre fichier** : un nom pris par un autre fichier devient `nom_1`,
+`nom_2`… La sortie s'écrit dans un fichier caché renommé à la fin : un fichier visible est complet,
+un échec ou une annulation ne laisse rien.
 
 ## Ferme de transcodage
 
@@ -150,7 +157,7 @@ Où le job tourne dépend de la source :
 | Volume d'un autre nœud, sans transcoder | un inscrit ailleurs | **copiée** par l'hôte du nœud source | rapatriée sur le nœud de la source |
 
 Le détail d'un job de la ferme dit quel transcoder l'a fait et comment il a lu la source. Une
-sortie rapatriée garde son sidecar (filiation vers la source dans la base des médias). Un job
+sortie rapatriée garde son sidecar (elle se range comme version du média source dans la base des médias). Un job
 dont le transcoder devient injoignable repart en file (trois fois au plus) ; un job refusé
 (preset impossible, source absente) échoue tout de suite, avec le message du transcoder.
 
@@ -176,7 +183,7 @@ dossier réseau (lecture seule).
 ## Macros
 
 Action **Lancer une conversion** (opération, source, priorité, preset, cadence, audio, loudness,
-points, dossier), **Jobs simultanés**, **Changer la priorité d'un job**, **Relancer un job**,
+points, dossier, version), **Jobs simultanés**, **Changer la priorité d'un job**, **Relancer un job**,
 **Purger la file**, **Annuler un job**, bascule de watchfolder. États lisibles en condition : jobs en
 cours / en attente / en échec, jobs simultanés autorisés, dernier job terminé (numéro, statut).
 

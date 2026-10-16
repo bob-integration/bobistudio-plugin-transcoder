@@ -10,7 +10,9 @@ window.MXLPlugins["transcoder"] = {
 
     /* Nom du média tiré d'un nom de fichier : le code du média (`<base>__<code>.<ext>`, règle du
        2026-10-12) retiré — même expression que app/media_naming.py. */
-    const tcMediaName = n => String(n || '').replace(/__(?:[0-9a-f]{8}|[0-9a-f]{6})((?:_[va]\d{1,3}|_proxy)?(?:\.[^./]{1,8})?)$/, '$1');
+    // Nom affiché : sans le code du média ni la clé de version (`clip__a1b2c3_h264.mp4` → `clip.mp4`) ;
+    // piste Avid et `_proxy` gardés. Même règle que app/media_naming.py.
+    const tcMediaName = n => String(n || '').replace(/__(?:[0-9a-f]{8}|[0-9a-f]{6})(?:(_[va]\d{1,3}|_proxy)|_[a-z][a-z0-9]{0,15})?(\.[^./]{1,8})?$/, '$1$2');
 
     /* i18n (catalogue plugin.transcoder.*) — repli sur le français du 2e argument. */
     const T = (k, repli) => {
@@ -322,6 +324,8 @@ window.MXLPlugins["transcoder"] = {
       const params = {};
       const outDir = $('.tc-opt-outdir').value.trim();
       if (outDir) params.output_dir = outDir;
+      const ver = $('.tc-opt-version').value.trim().toLowerCase();
+      if (ver) params.version = ver;
       params.audio = $('.tc-opt-audio-layout').value;
       if ($('.tc-opt-loudness').checked) params.loudness = true;
       const tin = $('.tc-opt-in').value.trim(), tout = $('.tc-opt-out').value.trim();

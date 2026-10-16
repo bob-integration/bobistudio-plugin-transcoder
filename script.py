@@ -196,6 +196,54 @@ AUDIO_PRESETS = {{
     "opus_128": {{"label": "Opus 128k",       "codec": "libopus",    "bitrate": "128k", "ext": ".ogg", "lossless": False}},
 }}
 
+# CLÉ DE VERSION de la sortie (règle du 2026-10-16) : une sortie n'est pas un nouveau média mais
+# une VERSION du média source, nommée par le nom court de son préréglage —
+# `clip__a1b2c3_h264.mp4`. Même règle de clé que app/media_naming.valid_version (minuscules et
+# chiffres, une lettre d'abord, 16 au plus ; jamais `original`, `proxy`, ni `v1`/`a12`). Un
+# préréglage absent d'ici prend son identifiant sans « _ ». `params.version` la remplace.
+VERSION_KEYS = {{
+    "h264_proxy": "h264proxy", "h264_standard": "h264", "h264_hq": "h264hq", "h265_standard": "h265",
+    "xdcam_hd422": "xdcam", "avcintra_50": "avci50", "avcintra_100": "avci100", "avcintra_200": "avci200",
+    "prores_proxy": "proresproxy", "prores_lt": "proreslt", "prores_422": "prores", "prores_hq": "proreshq",
+    "prores_4444": "prores4444", "dnxhd_sq": "dnxhdsq", "dnxhd_hq": "dnxhdhq", "dnxhd_hqx": "dnxhdhqx",
+    "dnxhr_lb": "dnxhrlb", "dnxhr_sq": "dnxhrsq", "dnxhr_hq": "dnxhrhq", "dnxhr_hqx": "dnxhrhqx", "ffv1": "ffv1",
+    "aac_192": "aac192", "aac_256": "aac256", "mp3_320": "mp3", "wav_pcm": "wav", "flac": "flac", "opus_128": "opus",
+}}
+_VERSION_OK = re.compile(r"^[a-z][a-z0-9]{{0,15}}$")
+_VERSION_RESERVED = re.compile(r"^(?:original|proxy|[va]\d{{1,3}})$")
+
+
+def _valid_version(key):
+    k = str(key or "")
+    return bool(_VERSION_OK.match(k)) and not _VERSION_RESERVED.match(k)
+
+
+def _version_key(job_type, params):
+    """Clé de la version que produit ce job (cf. VERSION_KEYS). PlanError pour une clé imposée invalide."""
+    want = str(params.get("version") or "").strip().lower()
+    if want:
+        if not _valid_version(want):
+            raise PlanError("version « %s » invalide : minuscules et chiffres, une lettre d'abord, 16 au plus "
+                            "(ni original, ni proxy, ni v1/a1)" % want)
+        return want
+    if job_type == "video":
+        preset = params.get("preset") or "h264_standard"
+    elif job_type in ("audio", "extract"):
+        preset = params.get("audio_preset") or "wav_pcm"
+    else:
+        preset = job_type                                  # slate : la version « slate »
+    key = (VERSION_KEYS.get(preset) or re.sub(r"[^a-z0-9]", "", str(preset).lower()))[:16]
+    return key if _valid_version(key) else ("x" + key)[:16]
+
+
+def _version_label(job_type, params):
+    if job_type == "video":
+        return (VIDEO_PRESETS.get(params.get("preset") or "h264_standard") or {{}}).get("label") or ""
+    if job_type in ("audio", "extract"):
+        return (AUDIO_PRESETS.get(params.get("audio_preset") or "wav_pcm") or {{}}).get("label") or ""
+    return job_type
+
+
 # Cadences proposées. Convention des Réglages → Vidéo : l'entrelacé compte les CHAMPS
 # (« 50i » = 50 champs = 25 images/s).
 CADENCES = ["23.976p", "24p", "25p", "29.97p", "30p", "50p", "59.94p", "60p", "50i", "59.94i"]
@@ -883,24 +931,35 @@ def _reserve_output(path, overwrite=False):
         return cand
 
 
-# CODE DU MÉDIA dans le nom de fichier (règle du 2026-10-12, docs/chantiers/MEDIAS_REGISTRE.md) :
-# une sortie est un NOUVEAU média ; son identité est tirée AVANT le nom, qui la porte :
-# `<base>__<code>.<ext>`, code = 6 premiers caractères hexadécimaux de l'identité (8 si un AUTRE
-# média occupe déjà ce nom). Le code d'une source codée ne se cumule pas (`clip__a1b2c3` →
-# `clip_tc__d4e5f6.mp4`). Sans code : un proxy de la ferme (nom imposé par la base). MÊME règle que
-# app/media_naming.py, vérifiée par tests/verif_code_media_nom.py — changer les deux ensemble.
-_CODE_RE = re.compile(r"^(.+?)__([0-9a-f]{{8}}|[0-9a-f]{{6}})((?:_[va]\d{{1,3}}|_proxy)?)(\.[^./]{{1,8}})?$")
+# CODE DU MÉDIA ET VERSION dans le nom de fichier (règles du 2026-10-12 et du 2026-10-16,
+# docs/chantiers/MEDIAS_REGISTRE.md) : une sortie est une VERSION du média SOURCE, pas un nouveau
+# média — MÊME code que la source, la clé de version en suffixe :
+# `clip__a1b2c3.mov` → `clip__a1b2c3_h264.mp4`. Le code (6 caractères hexadécimaux de l'identité,
+# la longueur que porte déjà la source) passe à 8 si un AUTRE média occupe le nom. Le même job
+# refait (même source, même version) retrouve SON fichier : il est remplacé, pas doublé. Sans code :
+# un proxy de la ferme (nom imposé par la base). MÊME règle que app/media_naming.py, vérifiée par
+# tests/verif_code_media_nom.py — changer les deux ensemble.
+_CODE_RE = re.compile(r"^(.+?)__([0-9a-f]{{8}}|[0-9a-f]{{6}})(?:(_[va]\d{{1,3}}|_proxy)|_[a-z][a-z0-9]{{0,15}})?(\.[^./]{{1,8}})?$")
+_VERSION_ATTR_RE = re.compile(r'<media\b[^>]*?\bversion="([^"]+)"')
 
 
 def _strip_code(name):
+    """Nom sans le code du média ni la clé de version qui le suit (piste Avid et `_proxy` gardés)."""
     m = _CODE_RE.match(name)
-    return (m.group(1) + m.group(3) + (m.group(4) or "")) if m else name
+    return (m.group(1) + (m.group(3) or "") + (m.group(4) or "")) if m else name
 
 
-def _coded(path, mid, n=6):
+def _code_in(name, mid):
+    """Code de `mid` que porte déjà `name` (6 ou 8 caractères), "" sinon."""
+    m = _CODE_RE.match(os.path.basename(name or ""))
+    return m.group(2) if m and mid.replace("-", "").lower().startswith(m.group(2)) else ""
+
+
+def _coded(path, mid, n=6, version=None):
     d, b = os.path.split(path)
     stem, ext = os.path.splitext(_strip_code(b))
-    out = "%s__%s%s" % (stem, mid.replace("-", "").lower()[:n], ext)
+    tail = "_" + version if version and version != "original" else ""
+    out = "%s__%s%s%s" % (stem, mid.replace("-", "").lower()[:n], tail, ext)
     return os.path.join(d, out) if d else out
 
 
@@ -913,16 +972,49 @@ def _sidecar_id(path):
         return ""
 
 
-def _reserve_coded(path, mid):
-    """Comme _reserve_output, pour le nom CODÉ du média `mid` : code à 6, à 8 si le nom est pris
-    (sur disque par un autre média, ou réservé par un job parallèle), puis suffixe en dernier recours."""
+def _sidecar_ident(path):
+    """(identité, version) écrites dans le sidecar de `path` ; ("", "") sans sidecar lisible."""
+    try:
+        with open(path + ".xml", "r", encoding="utf-8", errors="replace") as f:
+            txt = f.read(65536)
+    except OSError:
+        return "", ""
+    m, v = _ID_RE.search(txt), _VERSION_ATTR_RE.search(txt)
+    return (m.group(1) if m else ""), (v.group(1) if v else "original")
+
+
+def _reserve_coded(path, mid, version=None, n0=6):
+    """Comme _reserve_output, pour le nom CODÉ de la version `version` du média `mid` : code à
+    `n0` (celui de la source), à 8 si le nom est pris (sur disque par un autre média ou une autre
+    version, ou réservé par un job parallèle), puis suffixe en dernier recours. Le fichier de CETTE
+    version de CE média déjà là : le même nom (le job refait le remplace)."""
     with _reserved_lock:
-        for n in (6, 8):
-            cand = _coded(path, mid, n)
-            if cand not in _reserved and (not os.path.exists(cand) or _sidecar_id(cand) == mid):
+        for n in sorted({{n0, 8}}):
+            cand = _coded(path, mid, n, version)
+            if cand not in _reserved and (not os.path.exists(cand)
+                                          or _sidecar_ident(cand) == (mid, version or "original")):
                 _reserved.add(cand)
                 return cand
-    return _reserve_output(_coded(path, mid, 8))
+    return _reserve_output(_coded(path, mid, 8, version))
+
+
+def _media_identity(inp, params):
+    """(identité du média SOURCE, longueur de son code) : l'identité de la source (posée par
+    l'orchestrateur, ou lue dans son sidecar). Source sans identité (dossier de dépôt, partage) :
+    une identité TIRÉE DE SON EMPREINTE (uuid5) — stable, donc le même job refait retrouve sa
+    sortie ; la base des médias rattache la sortie au média de cette empreinte s'il existe."""
+    import uuid as _uuid
+    mid = _source_media_id(inp, params)
+    if not mid:
+        fp = (params.get("_farm_src") or {{}}).get("fingerprint") or ""
+        if not fp and not _is_farm_url(inp):
+            try:
+                fp = _fingerprint(inp)
+            except OSError:
+                fp = ""
+        mid = str(_uuid.uuid5(_uuid.NAMESPACE_URL, "bobi-media-fp:" + fp)) if fp else str(_uuid.uuid4())
+    code = _code_in(params.get("_farm_src_name") or inp, mid)
+    return mid, (len(code) if code else 6)
 
 
 def _release_output(path):
@@ -1231,10 +1323,11 @@ def _process(job):
     if params.get("_farm_proxy"):
         final = _reserve_output(out, bool(params.get("overwrite")))
     else:
-        # Identité de la sortie AVANT son nom (il la porte) ; reprise dans le sidecar de sortie.
-        import uuid as _uuid
-        params["_out_id"] = params.get("_out_id") or str(_uuid.uuid4())
-        final = _reserve_coded(out, params["_out_id"])
+        # La sortie est une VERSION du média source : son identité et la clé de version AVANT le
+        # nom (il les porte) ; reprises dans le sidecar de sortie.
+        mid, n0 = _media_identity(inp, params)
+        params["_media_id"], params["_version"] = mid, _version_key(job["type"], params)
+        final = _reserve_coded(out, mid, params["_version"], n0)
     try:
         if final != out:
             _set_job(job_id, output=_rel_media(final))
@@ -1338,9 +1431,9 @@ def _encode(job, params, inp, out):
 # ─── Sidecar de sortie : tout ce que le travail sait, pour la BASE DES MÉDIAS ─────────────────
 # Une sortie du transcodeur est une source parfaite de métadonnées : préréglage, plan réellement
 # appliqué, loudness mesurée, écarts à la demande, durées, commande, versions, qui l'a demandée…
-# Le sidecar `<sortie>.xml` les porte (bloc <transcode> en JSON), avec l'identité de la sortie et
-# celle du média SOURCE (`derived_from`) : la base l'importe d'elle-même, rattache la filiation et
-# reprend les métadonnées de la source. Même schéma <media> que le recorder.
+# Le sidecar `<sortie>.xml` les porte (bloc <transcode> en JSON), avec l'identité du média SOURCE
+# et la clé de VERSION de la sortie : la base la range d'elle-même sous la fiche de la source, comme
+# une version de plus. Même schéma <media> que le recorder.
 _ffmpeg_version = None
 _ID_RE = re.compile(r'<media\b[^>]*?\bid="([^"]+)"')
 
@@ -1404,6 +1497,7 @@ def _write_output_sidecar(job, params, inp, out, info):
     _fs = params.get("_farm_src") or {{}}
     proc = {{
         "job_id": job["id"], "operation": job["type"], "preset": preset,
+        "version": params.get("_version") or "", "version_label": _version_label(job["type"], params),
         "params": {{k: v for k, v in params.items() if not k.startswith("_") and k != "meta"}},
         "source": {{"path": _fs.get("path") or job["input"], "asset_id": _source_media_id(inp, params),
                     "fingerprint": _src_fp or _fs.get("fingerprint") or "",
@@ -1424,14 +1518,17 @@ def _write_output_sidecar(job, params, inp, out, info):
     v = (probe.get("video") or {{}}) if isinstance(probe.get("video"), dict) else {{}}
     dur = probe.get("duration") or 0
     blob = json.dumps(proc, ensure_ascii=False).replace("]]>", "]]]]><![CDATA[>")
+    # Identité = celle du média SOURCE, `version` = la clé de cette sortie : la base la range sous
+    # la fiche de la source (jamais une fiche à part).
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
-           '<media id="%s" origin="transcoder" derived_from="%s">\n'
+           '<media id="%s" version="%s" origin="transcoder">\n'
            '  <file>%s</file>\n  <container>%s</container>\n  <created_at>%s</created_at>\n'
            '  <duration>%.3f</duration>\n  <status>closed</status>\n  <profile>%s</profile>\n'
            '%s'
            '  <transcode><![CDATA[%s]]></transcode>\n'
            '</media>\n') % (
-        params.get("_out_id") or _uuid.uuid4(), esc(proc["source"]["asset_id"] or ""), esc(os.path.basename(out)), esc(HOSTNAME), esc(_now()),
+        esc(params.get("_media_id") or str(_uuid.uuid4())), esc(params.get("_version") or "original"),
+        esc(os.path.basename(out)), esc(HOSTNAME), esc(_now()),
         float(dur), esc(str(preset)),
         ('  <format width="%s" height="%s" codec="%s"/>\n' % (v.get("width") or "", v.get("height") or "", esc(str(v.get("codec") or ""))))
         if v.get("width") else "",
@@ -1698,10 +1795,12 @@ def _job_detail(job_id):
 
 def _presets_payload():
     video = [{{"id": k, "label": p["label"], "family": p["family"], "ext": p["ext"],
+              "version": _version_key("video", {{"preset": k}}),
               "interlace": p["interlace"], "audio": p["audio"], "layout": p["layout"],
               "sizes": ["%dx%d" % s for s in p.get("sizes") or []]}}
              for k, p in VIDEO_PRESETS.items()]
-    audio = [{{"id": k, "label": p["label"], "ext": p["ext"], "lossless": p["lossless"]}}
+    audio = [{{"id": k, "label": p["label"], "ext": p["ext"], "lossless": p["lossless"],
+              "version": _version_key("audio", {{"audio_preset": k}})}}
              for k, p in AUDIO_PRESETS.items()]
     return {{"video": video, "audio": audio, "cadences": CADENCES, "audio_layouts": list(AUDIO_LAYOUTS),
             "loudness": {{"target_lufs": LOUDNESS_TARGET, "true_peak_dbtp": TRUE_PEAK_MAX}},
@@ -1723,7 +1822,7 @@ class MetricsHandler(BaseHTTPRequestHandler):
 
 
 _SUBMIT_KEYS = ("priority", "preset", "audio_preset", "cadence", "fps", "width", "height", "audio", "loudness",
-                "in_point", "out_point", "src_scan", "output_dir", "overwrite",
+                "in_point", "out_point", "src_scan", "output_dir", "overwrite", "version",
                 "text", "bg_color", "fg_color", "font_size")
 
 
@@ -1769,6 +1868,7 @@ def _submit(body, trusted=False):
             _sb_spec(params)
         else:
             p = _resolve_presets(job_type, params)
+            _version_key(job_type, p)
             _seek_args(p)
             _audio_spec(job_type, p)
             if job_type == "video":
@@ -1778,10 +1878,10 @@ def _submit(body, trusted=False):
     if job_type == "storyboard":
         out = SB_DIR + "/pending.jpg"    # réel : `.farm/storyboards/job<n>.jpg`, posé à la fin du job
     if not out:
-        # Base de la SOURCE sans son code de média : la sortie prend le SIEN (cf. _reserve_coded) —
-        # `clip__a1b2c3.mov` → `clip_tc__d4e5f6.mp4`, pas `clip__a1b2c3_tc__d4e5f6.mp4`.
+        # Base de la SOURCE sans son code de média : la sortie, VERSION du même média, reprend ce
+        # code avec la clé de version (cf. _reserve_coded) — `clip__a1b2c3.mov` → `clip__a1b2c3_h264.mp4`.
         base, _ = os.path.splitext(_strip_code(os.path.basename(params.get("_farm_src_name") or inp)))
-        out = os.path.join(params.get("output_dir") or "", base + "_tc" + _output_ext(job_type, params))
+        out = os.path.join(params.get("output_dir") or "", base + _output_ext(job_type, params))
     job_id = _db_exec("INSERT INTO jobs(type,input,output,params,priority,created_at) VALUES(?,?,?,?,?,?)",
                       (job_type, inp, out, json.dumps(params), prio, _now()))
     log("job #%d soumis : %s %s" % (job_id, job_type, inp))
@@ -1920,7 +2020,22 @@ def _farm_fetch_worker(token):
     try:
         dest = _farm_safe_dest(f["dest"])
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        final = _reserve_output(dest, False)
+        # Le sidecar d'abord : il dit quelle VERSION de quel média arrive. Le fichier de cette même
+        # version déjà là (job refait à l'identique) est REMPLACÉ ; tout autre fichier sous ce nom
+        # est gardé (« _1 »…).
+        side = None
+        if f.get("sidecar_url"):
+            try:
+                with urllib.request.urlopen(f["sidecar_url"], timeout=60) as r:
+                    side = r.read(8 << 20)
+            except Exception as e:
+                log("ferme : sidecar non lu (%s) : %s" % (f["dest"], e), "warning")
+        ident = None
+        if side:
+            txt = side.decode("utf-8", "replace")
+            mi, mv = _ID_RE.search(txt), _VERSION_ATTR_RE.search(txt)
+            ident = (mi.group(1), mv.group(1) if mv else "original") if mi else None
+        final = _reserve_output(dest, bool(ident) and os.path.exists(dest) and _sidecar_ident(dest) == ident)
         tmp = os.path.join(os.path.dirname(final), "." + os.path.basename(final) + ".part")
         got, t0 = 0, time.time()
         with urllib.request.urlopen(f["url"], timeout=60) as r, open(tmp, "wb") as out:
@@ -1938,12 +2053,10 @@ def _farm_fetch_worker(token):
         os.replace(tmp, final)
         # Le sidecar suit son média, sous le nom FINAL (une sortie renommée « _1 » garde le sien).
         f["sidecar"] = False
-        if f.get("sidecar_url"):
+        if side:
             try:
-                with urllib.request.urlopen(f["sidecar_url"], timeout=60) as r:
-                    data = r.read(8 << 20)
                 with open(final + ".xml.tmp", "wb") as out:
-                    out.write(data)
+                    out.write(side)
                 os.replace(final + ".xml.tmp", final + ".xml")
                 f["sidecar"] = True
             except Exception as e:

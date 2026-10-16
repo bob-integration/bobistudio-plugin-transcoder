@@ -188,5 +188,8 @@
   "plugin.transcoder.farm_wait_1": "1 travail de la ferme en attente",
   "plugin.transcoder.farm_wait_help": "Travaux en attente dans la file commune de la ferme de transcodage. La ferme n'en confie un à ce transcoder que lorsqu'il a une place libre (jobs simultanés) : ils n'entrent dans cette file qu'à ce moment-là.",
   "plugin.transcoder.farm_wait_link": "Voir la ferme",
-  "plugin.transcoder.farm_wait_n": "{n} travaux de la ferme en attente"
+  "plugin.transcoder.farm_wait_n": "{n} travaux de la ferme en attente",
+  "plugin.transcoder.version_key": "Version",
+  "plugin.transcoder.version_ph": "celle du preset (h264…)",
+  "plugin.transcoder.version_help": "La sortie est une version du média source, rangée sous sa fiche. Vide : le nom court du preset (h264, xdcam…). Le même job refait remplace sa version."
 }

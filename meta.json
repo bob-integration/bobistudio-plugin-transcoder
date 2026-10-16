@@ -1,7 +1,15 @@
 {
-  "version": "0.12.0",
-  "date": "2026-10-12",
+  "version": "0.13.0",
+  "date": "2026-10-16",
   "changes": {
+    "★ Une sortie est une VERSION du média source (0.13.0)": [
+      "★ Une sortie (opération, dossier de dépôt, ferme) n'est plus un nouveau média : c'est une VERSION du média de la source, rangée sous SA fiche. Elle porte le MÊME code que la source et la clé de la version en suffixe : `clip__a1b2c3.mov` → `clip__a1b2c3_h264.mp4`, `clip__a1b2c3_xdcam.mxf`. Clé = nom court du préréglage (h264, h265, xdcam, avci100, proreshq, dnxhrhq, ffv1, wav…), remplaçable par le paramètre `version` (UI, macro). Le suffixe `_tc` disparaît.",
+      "★ Le sidecar de sortie porte l'identité du média SOURCE et `version=\"<clé>\"` (plus de `derived_from`) ; le bloc <transcode> dit aussi la clé et le libellé de la version.",
+      "★ Un job relancé à l'identique (même source, même version) retrouve SON fichier et le remplace : plus de doublon, plus de fiche vide. Idem au rapatriement par la ferme (le fichier de la même version déjà là est remplacé ; tout autre fichier sous ce nom est gardé).",
+      "Source sans identité (dossier de dépôt, partage) : l'identité est tirée de son EMPREINTE (stable) — la base range la sortie sous le média de ce contenu s'il existe, sinon la fiche naît de la version et la source importée plus tard en devient l'original.",
+      "`/presets` publie la clé de version de chaque préréglage.",
+      "REDÉPLOIEMENT du conteneur requis."
+    ],
     "★ Code du média dans le nom des sorties (0.12.0)": [
       "★ Chaque sortie (opération, dossier de dépôt, ferme) est un nouveau média dont l'identité est tirée AVANT le nom : `<base>__<code>.<ext>` (6 premiers caractères hexadécimaux de l'identité, 8 si un autre média occupe déjà ce nom ou qu'un job parallèle l'a réservé). Le sidecar de sortie porte cette même identité. Le code d'une source codée ne se cumule pas.",
       "Proxys de la ferme : nom imposé par la base des médias (`.proxies/<base>__<code>_proxy.mp4`), inchangé ici.",
