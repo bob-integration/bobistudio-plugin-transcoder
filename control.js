@@ -467,7 +467,7 @@ window.MXLPlugins["transcoder"] = {
         box.title = help;
         box.innerHTML = `<span><strong>${esc((n === 1 ? T('plugin.transcoder.farm_wait_1', '1 travail de la ferme en attente')
             : T('plugin.transcoder.farm_wait_n', '{n} travaux de la ferme en attente')).replace('{n}', n))}</strong></span>
-          <a class="tc-farm-link" href="/medias">${esc(T('plugin.transcoder.farm_wait_link', 'Voir la ferme'))}</a>`;
+          <a class="tc-farm-link" href="/medias#farm">${esc(T('plugin.transcoder.farm_wait_link', 'Voir la ferme'))}</a>`;
         box.hidden = false;
         // Sur la page Médias, l'onglet « Ferme de transcodage » est à côté : on y bascule sans recharger.
         box.querySelector('.tc-farm-link').onclick = e => {
