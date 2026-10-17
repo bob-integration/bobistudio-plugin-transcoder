@@ -191,5 +191,7 @@
   "plugin.transcoder.farm_wait_n": "{n} farm jobs waiting",
   "plugin.transcoder.version_key": "Version",
   "plugin.transcoder.version_ph": "the preset's (h264…)",
-  "plugin.transcoder.version_help": "The output is a version of the source media, filed under its record. Empty: the preset's short name (h264, xdcam…). The same job run again replaces its version."
+  "plugin.transcoder.version_help": "The output is a version of the source media, filed under its record. Empty: the preset's short name (h264, xdcam…). The same job run again replaces its version.",
+  "type.transcoder.cfg.output_meta.label": "Output metadata",
+  "type.transcoder.cfg.output_meta.help": "SEED (legacy): the setting now lives in the transcoder's own form (⚙ Output metadata), which takes precedence as soon as it is saved. Applied to EVERY output of this transcoder in the media database, one “key = value” per line: title, description, keywords, or the key of a custom field (Settings → Media → Media database). A drop folder may add to them or replace them. The outputs are also attached to the transcoder's project."
 }

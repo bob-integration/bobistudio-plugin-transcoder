@@ -191,5 +191,7 @@
   "plugin.transcoder.farm_wait_n": "{n} travaux de la ferme en attente",
   "plugin.transcoder.version_key": "Version",
   "plugin.transcoder.version_ph": "celle du preset (h264…)",
-  "plugin.transcoder.version_help": "La sortie est une version du média source, rangée sous sa fiche. Vide : le nom court du preset (h264, xdcam…). Le même job refait remplace sa version."
+  "plugin.transcoder.version_help": "La sortie est une version du média source, rangée sous sa fiche. Vide : le nom court du preset (h264, xdcam…). Le même job refait remplace sa version.",
+  "type.transcoder.cfg.output_meta.label": "Métadonnées des sorties",
+  "type.transcoder.cfg.output_meta.help": "AMORCE (hérité) : le réglage se fait désormais dans le formulaire du transcodeur (⚙ Métadonnées des sorties), qui prend le pas dès qu'il est enregistré. Posées sur TOUTES les sorties de ce transcodeur dans la base des médias, une par ligne « clé = valeur » : title, description, keywords, ou la clé d'un champ personnalisé (Réglages → Médias → Base des médias). Un dossier de dépôt peut en ajouter ou en remplacer. Les sorties sont aussi rattachées au projet du transcodeur."
 }
