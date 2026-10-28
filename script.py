@@ -162,7 +162,10 @@ VIDEO_PRESETS = {{
     "prores_lt":     _prores("ProRes 422 LT", 1),
     "prores_422":    _prores("ProRes 422", 2),
     "prores_hq":     _prores("ProRes 422 HQ", 3),
-    "prores_4444":   _prores("ProRes 4444", 4, "yuv444p10le"),
+    # 4444 : l'alpha de la source est GARDÉ (yuva444p10le, alpha codé 16 bits par l'encodeur). Imposer
+    # yuv444p10le le jetait sans rien dire — mesuré le 2026-10-28 sur la Z8 : un QuickTime Animation
+    # ARGB transcodé en 4444 sortait sans couche alpha, inutilisable pour un fill + key.
+    "prores_4444":   dict(_prores("ProRes 4444", 4, "yuv444p10le"), alpha_pix_fmt="yuva444p10le"),
     "dnxhd_sq":      {{"label": "DNxHD SQ (1080, 8 bits)", "family": "DNxHD / DNxHR", "codec": "dnxhd",
                       "args": ["-b:v", "120M"], "pix_fmt": "yuv422p", "ext": ".mov", "audio": "pcm",
                       "layout": "tracks", "interlace": True, "sizes": [(1920, 1080)]}},
@@ -573,6 +576,15 @@ def _note_fps(notes, have, want):
         _fmt_rate(have), _fmt_rate(want), "suppression" if want < have else "répétition"))
 
 
+# Formats ffmpeg porteurs d'une couche alpha (ou d'une palette qui peut en avoir une : GIF, PNG
+# indexé). Lu sur le `pix_fmt` de l'analyse : yuva*, gbrap*, ya*, et les RGB empaquetés à 4 composantes.
+_ALPHA_PIX = re.compile(r"^(yuva|gbrap|ya\d|argb|rgba|abgr|bgra|pal8)")
+
+
+def _has_alpha(pix_fmt):
+    return bool(pix_fmt) and bool(_ALPHA_PIX.match(str(pix_fmt)))
+
+
 def _plan_video(preset, probe, params, notes):
     """→ (filtres vidéo, options d'encodage, description). Lève PlanError."""
     v = probe.get("video")
@@ -646,7 +658,11 @@ def _plan_video(preset, probe, params, notes):
         vf.append("fps=%s" % dst_rate)
         _note_fps(notes, rate, dst_rate)
 
-    enc = ["-c:v", preset["codec"]] + list(preset.get("args") or []) + ["-pix_fmt", preset["pix_fmt"]]
+    pix = preset["pix_fmt"]
+    if preset.get("alpha_pix_fmt") and _has_alpha(v.get("pix_fmt")):
+        pix = preset["alpha_pix_fmt"]
+        notes.append("alpha de la source conservé (%s)" % pix)
+    enc = ["-c:v", preset["codec"]] + list(preset.get("args") or []) + ["-pix_fmt", pix]
     if preset.get("gop_s"):
         # Une image clé toutes les `gop_s` secondes, à intervalle FIXE (pas de clé sur changement de plan).
         g = str(max(1, int(round(float(dst_rate) * preset["gop_s"]))))

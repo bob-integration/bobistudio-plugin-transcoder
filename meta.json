@@ -1,7 +1,11 @@
 {
-  "version": "0.13.1",
-  "date": "2026-10-16",
+  "version": "0.13.2",
+  "date": "2026-10-28",
   "changes": {
+    "Correction (0.13.2)": [
+      "ProRes 4444 : l'alpha de la source est GARDÉ (yuva444p10le). Le préréglage imposait yuv444p10le et jetait la couche alpha sans rien dire : un QuickTime Animation ARGB transcodé en 4444 sortait sans transparence, inutilisable pour un fill + key (vu sur la Z8 le 28/10). Une source sans alpha reste en yuv444p10le.",
+      "REDÉPLOIEMENT du conteneur requis."
+    ],
     "Correction (0.13.1)": [
       "Une source SANS code dans son nom (fichier d'avant la règle) avec la même extension que la sortie était refusée (« la sortie serait la source elle-même ») : la vérification portait sur le nom avant code et clé de version. Elle porte désormais sur le nom final. Vu au premier essai réel (job #87).",
       "REDÉPLOIEMENT du conteneur requis."
