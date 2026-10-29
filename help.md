@@ -156,6 +156,19 @@ Où le job tourne dépend de la source :
 | Volume d'un autre nœud, où tourne un transcoder du projet | un inscrit ailleurs | **à distance, sans copie** (HTTP) | rapatriée sur le nœud de la source |
 | Volume d'un autre nœud, sans transcoder | un inscrit ailleurs | **copiée** par l'hôte du nœud source | rapatriée sur le nœud de la source |
 
+**Lancer des travaux.** Page de la ferme : choisir le projet et le volume, **cocher** un ou plusieurs
+fichiers (la sélection reste d'un dossier à l'autre ; « Tout cocher ici »), puis **Transcoder la
+sélection…**. Gestionnaire de médias : **Transcoder…** dans le menu d'un média ou d'une sélection,
+et **Transcoder tout le contenu…** au clic droit d'un bin (avec ses sous-bins si la case « Avec le
+contenu des sous-bins » est cochée). Les deux ouvrent la même fenêtre : opération, preset, cadence,
+audio, loudness, priorité ; **dossier de sortie** à côté de la source (défaut, pour un média de la
+base), ou choisi parmi les dossiers qui existent — on peut y créer un sous-dossier, il naît avec la
+première sortie ; et la liste des **fichiers produits**, nom compris, avant de lancer (le code du
+média et la clé de version : `clip__a1b2c3_h264.mp4` ; `······` pour un fichier hors de la base,
+dont le code n'est connu qu'au lancement ; « remplace la version existante » quand le média l'a
+déjà). Un job par fichier ; une source refusée (partagée en lecture seule, sans copie présente) est
+dite par son nom sans empêcher les autres.
+
 Le détail d'un job de la ferme dit quel transcoder l'a fait et comment il a lu la source. Une
 sortie rapatriée garde son sidecar (elle se range comme version du média source dans la base des médias). Un job
 dont le transcoder devient injoignable repart en file (trois fois au plus) ; un job refusé
