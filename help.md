@@ -156,6 +156,19 @@ Où le job tourne dépend de la source :
 | Volume d'un autre nœud, où tourne un transcoder du projet | un inscrit ailleurs | **à distance, sans copie** (HTTP) | rapatriée sur le nœud de la source |
 | Volume d'un autre nœud, sans transcoder | un inscrit ailleurs | **copiée** par l'hôte du nœud source | rapatriée sur le nœud de la source |
 
+**Nouvelle fiche ou version.** La sortie devient au choix une **nouvelle fiche** dans la base des
+médias, reliée à son original (sa fiche dit « Source : … », celle de l'original liste ses dérivés),
+nommée `clip_prores4444__<code>.mov` ; ou une **version** de la même fiche (`clip__<code>_prores4444.mov`),
+que le Player choisit tout seul quand elle est au format de sa sortie. La fenêtre « Transcoder… »
+propose la nouvelle fiche par défaut ; le paramètre `as` (`asset` ou `version`) vaut `version` pour une
+conversion lancée autrement (page du transcoder, macro, dossier de dépôt). Un job refait remplace sa
+sortie dans les deux cas.
+
+**Ranger dans un bin.** La fenêtre propose un **bin** de destination (celui d'où l'on lance, par
+défaut) : la fiche produite — la nouvelle, ou celle de l'original pour une version — y est rangée
+quand le travail est terminé et le fichier indexé, pas avant. Le **dossier** sur le disque n'est
+qu'un réglage avancé.
+
 **Lancer des travaux.** Page de la ferme : choisir le projet et le volume, **cocher** un ou plusieurs
 fichiers (la sélection reste d'un dossier à l'autre ; « Tout cocher ici »), puis **Transcoder la
 sélection…**. Gestionnaire de médias : **Transcoder…** dans le menu d'un média ou d'une sélection,

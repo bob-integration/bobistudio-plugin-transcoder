@@ -1014,6 +1014,14 @@ def _reserve_coded(path, mid, version=None, n0=6):
     return _reserve_output(_coded(path, mid, 8, version))
 
 
+def _derived_id(src_mid, key):
+    """Identité de la NOUVELLE FICHE (`as: asset`) tirée de son original et de la clé du préréglage :
+    stable — le même job refait retrouve et remplace sa sortie au lieu d'en créer une autre. Même
+    recette que app/media_naming.py:derived_id (l'aperçu de l'orchestrateur en dépend)."""
+    import uuid as _uuid
+    return str(_uuid.uuid5(_uuid.NAMESPACE_URL, "bobi-media-derived:%s:%s" % (src_mid, key)))
+
+
 def _media_identity(inp, params):
     """(identité du média SOURCE, longueur de son code) : l'identité de la source (posée par
     l'orchestrateur, ou lue dans son sidecar). Source sans identité (dossier de dépôt, partage) :
@@ -1340,8 +1348,19 @@ def _process(job):
         # La sortie est une VERSION du média source : son identité et la clé de version AVANT le
         # nom (il les porte) ; reprises dans le sidecar de sortie.
         mid, n0 = _media_identity(inp, params)
-        params["_media_id"], params["_version"] = mid, _version_key(job["type"], params)
-        final = _reserve_coded(out, mid, params["_version"], n0)
+        key = _version_key(job["type"], params)
+        if params.get("as") == "asset":
+            # NOUVELLE FICHE, reliée à l'original (`derived_from` dans le sidecar) : sa propre
+            # identité, donc son propre code ; la clé du préréglage reste dans le nom
+            # (`clip_prores4444__d4e5f6.mov`) pour qu'on distingue les sorties d'un même original.
+            new = _derived_id(mid, key)
+            params["_media_id"], params["_version"], params["_derived_from"] = new, "original", mid
+            d0, b0 = os.path.split(out)
+            st0, ext0 = os.path.splitext(_strip_code(b0))
+            final = _reserve_coded(os.path.join(d0, "%s_%s%s" % (st0, key, ext0)), new, None, 6)
+        else:
+            params["_media_id"], params["_version"] = mid, key
+            final = _reserve_coded(out, mid, params["_version"], n0)
     # Vérifiée sur le nom FINAL : `out` est la base de la source avant le code et la clé de version
     # (`clip.mp4` pour `clip.mp4`), ce n'est pas le fichier qui sera écrit.
     if os.path.realpath(final) == os.path.realpath(inp):
@@ -1538,15 +1557,18 @@ def _write_output_sidecar(job, params, inp, out, info):
     dur = probe.get("duration") or 0
     blob = json.dumps(proc, ensure_ascii=False).replace("]]>", "]]]]><![CDATA[>")
     # Identité = celle du média SOURCE, `version` = la clé de cette sortie : la base la range sous
-    # la fiche de la source (jamais une fiche à part).
+    # la fiche de la source. `as: asset` : identité PROPRE + `derived_from` = la source — la base en
+    # fait une fiche à part, reliée à son original.
+    der = params.get("_derived_from") or ""
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
-           '<media id="%s" version="%s" origin="transcoder">\n'
+           '<media id="%s" version="%s" origin="transcoder"%s>\n'
            '  <file>%s</file>\n  <container>%s</container>\n  <created_at>%s</created_at>\n'
            '  <duration>%.3f</duration>\n  <status>closed</status>\n  <profile>%s</profile>\n'
            '%s'
            '  <transcode><![CDATA[%s]]></transcode>\n'
            '</media>\n') % (
         esc(params.get("_media_id") or str(_uuid.uuid4())), esc(params.get("_version") or "original"),
+        (' derived_from="%s"' % esc(der)) if der else "",
         esc(os.path.basename(out)), esc(HOSTNAME), esc(_now()),
         float(dur), esc(str(preset)),
         ('  <format width="%s" height="%s" codec="%s"/>\n' % (v.get("width") or "", v.get("height") or "", esc(str(v.get("codec") or ""))))

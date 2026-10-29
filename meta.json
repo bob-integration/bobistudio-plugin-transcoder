@@ -1,7 +1,12 @@
 {
-  "version": "0.13.2",
-  "date": "2026-10-28",
+  "version": "0.13.3",
+  "date": "2026-10-29",
   "changes": {
+    "Nouveauté (0.13.3)": [
+      "La sortie peut devenir une NOUVELLE FICHE reliée à l'original (`as: asset`) au lieu d'une version de la même fiche (`as: version`, défaut du conteneur, celui des macros, des dossiers de dépôt et du « Transcoder au format du player »). Identité propre tirée de l'original et de la clé du préréglage (un job refait remplace sa sortie), nom `clip_prores4444__<code>.mov`, sidecar `derived_from` = l'original. La fenêtre « Transcoder… » de l'orchestrateur choisit la nouvelle fiche par défaut.",
+      "Macro « Lancer une conversion » : champ « La sortie devient ».",
+      "REDÉPLOIEMENT du conteneur requis."
+    ],
     "Correction (0.13.2)": [
       "ProRes 4444 : l'alpha de la source est GARDÉ (yuva444p10le). Le préréglage imposait yuv444p10le et jetait la couche alpha sans rien dire : un QuickTime Animation ARGB transcodé en 4444 sortait sans transparence, inutilisable pour un fill + key (vu sur la Z8 le 28/10). Une source sans alpha reste en yuv444p10le.",
       "REDÉPLOIEMENT du conteneur requis."
