@@ -1,7 +1,10 @@
 {
-  "version": "0.13.3",
-  "date": "2026-10-29",
+  "version": "0.13.4",
+  "date": "2026-11-07",
   "changes": {
+    "Projets (0.13.4)": [
+      "Le manifeste déclare `environment` : dans un projet, un transcodeur ne sert QUE ce projet (`partitioned`), et un projet qui contient des médias en a besoin. L'orchestrateur le rappelle quand on met un transcodeur dans un projet, et propose d'en créer un hors projet au rappel d'un projet qui n'en trouve aucun. Rien ne change dans le conteneur : rien à redéployer."
+    ],
     "Nouveauté (0.13.3)": [
       "La sortie peut devenir une NOUVELLE FICHE reliée à l'original (`as: asset`) au lieu d'une version de la même fiche (`as: version`, défaut du conteneur, celui des macros, des dossiers de dépôt et du « Transcoder au format du player »). Identité propre tirée de l'original et de la clé du préréglage (un job refait remplace sa sortie), nom `clip_prores4444__<code>.mov`, sidecar `derived_from` = l'original. La fenêtre « Transcoder… » de l'orchestrateur choisit la nouvelle fiche par défaut.",
       "Macro « Lancer une conversion » : champ « La sortie devient ».",
