@@ -1,7 +1,10 @@
 {
-  "version": "0.13.4",
-  "date": "2026-11-07",
+  "version": "0.13.5",
+  "date": "2026-11-09",
   "changes": {
+    "Version minimale du cœur déclarée (0.13.5)": [
+      "Le manifeste déclare `requires.core_min` = 0.9.11 : l'orchestrateur refuse de l'installer sur un cœur plus ancien et le dit. Valeur = le cœur avec lequel la version précédente a été faite. Rien ne change dans le conteneur : rien à redéployer."
+    ],
     "Projets (0.13.4)": [
       "Le manifeste déclare `environment` : dans un projet, un transcodeur ne sert QUE ce projet (`partitioned`), et un projet qui contient des médias en a besoin. L'orchestrateur le rappelle quand on met un transcodeur dans un projet, et propose d'en créer un hors projet au rappel d'un projet qui n'en trouve aucun. Rien ne change dans le conteneur : rien à redéployer."
     ],
